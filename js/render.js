@@ -164,7 +164,7 @@
       g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.1; g.drawImage(this.light, 0, 0, W, H); g.globalAlpha = 1; // haze in the beams
       g.globalCompositeOperation = 'lighter'; g.setTransform(z, 0, 0, z, -ox * z, -oy * z); this.hot(g, dt);
       g.setTransform(1, 0, 0, 1, 0, 0);
-      if (p.nvg) { g.globalCompositeOperation = 'color'; g.fillStyle = '#7fd6b8'; g.fillRect(0, 0, W, H); }
+      if (p.nvg) { g.globalCompositeOperation = 'color'; g.fillStyle = '#9fc4b6'; g.fillRect(0, 0, W, H); }
 
       /* what you can see */
       const m = this.kg; m.setTransform(1, 0, 0, 1, 0, 0); m.clearRect(0, 0, this.mask.width, this.mask.height); m.setTransform(lz, 0, 0, lz, -ox * lz, -oy * lz);

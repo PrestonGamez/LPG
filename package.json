@@ -1,0 +1,7 @@
+{
+  "name": "swatman",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Top-down tactical room clearing in the browser",
+  "scripts": { "test": "node --test tests/*.test.js", "bundle": "node tools/bundle.mjs" }
+}

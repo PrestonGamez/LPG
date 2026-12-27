@@ -34,8 +34,8 @@
       UI.hint('F uses doors and objects. V shouts. Space gives orders. Esc shows every control.', 7000);
     });
   };
-  G.pause = () => { if (G.mode !== 'play') return; closeOrders(); G.mode = 'pause'; document.body.classList.remove('playing'); $('#cross').hidden = true; SW.audio.suspend(); UI.pause(G.sim); };
-  G.resume = () => { G.mode = 'play'; UI.clear(); document.body.classList.add('playing'); $('#cross').hidden = false; for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; SW.audio.resume(); };
+  G.pause = () => { if (G.mode !== 'play') return; closeOrders(); G.mode = 'pause'; document.body.classList.remove('playing'); $('#cross').hidden = $('#hud').hidden = true; SW.audio.suspend(); UI.pause(G.sim); };
+  G.resume = () => { G.mode = 'play'; UI.clear(); document.body.classList.add('playing'); $('#cross').hidden = $('#hud').hidden = false; for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; SW.audio.resume(); };
   const finish = () => {
     const r = G.sim.result(), m = G.sim.m; G.mode = 'report'; document.body.classList.remove('playing'); $('#hud').hidden = $('#cross').hidden = true; closeOrders(); SW.audio.ambience('menu');
     if (r.how === 'done') { const old = SW.save.record[m.id]; if (!old || r.score > old.score) SW.save.record[m.id] = { grade: r.grade, score: r.score }; SW.store(); }

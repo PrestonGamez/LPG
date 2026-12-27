@@ -390,7 +390,7 @@
             const facing = Math.abs(angDiff(e.a, Math.atan2(n.y - e.y, n.x - e.x))) < 1.4;
             const k = (1 - d / 9) * (facing ? 1 : 0.55);
             if (n.sting) { if (d < 4) { this.stun(e, 3.6 * k, n.who); if (e.type !== 'mate') e.hp = Math.max(8, e.hp - 10 * k); e.morale = (e.morale || 0) * 0.6; } }
-            else this.stun(e, 5.4 * k, n.who);
+            else this.stun(e, 5.4 * k * (e.type === 'player' && n.who !== e && d > 2.5 ? 0.4 : 1), n.who); // you know your team's bang is coming
           }
         }
       }
@@ -475,7 +475,7 @@
       if (dmg > 12) e.bleed = Math.min(3.2, e.bleed + (zone === 'torso' ? 0.9 : 0.6));
       this.ev('hit', { x: e.x, y: e.y, a, dmg, zone, id: e.id, player: e.type === 'player' });
       const own = src && (src.type === 'player' || src.type === 'mate');
-      if (own && (e.type === 'civ' || (e.type === 'suspect' && !threat)) && !e.wronged && this.controlledOrPeaceful(e)) {
+      if (own && (e.type === 'civ' || (e.type === 'suspect' && !threat)) && !e.wronged && this.controlledOrPeaceful(e, src)) {
         e.wronged = true; this.stats.unlawful.push({ name: e.name, by: src.name, type: e.type, state: e.state });
         this.say('TOC', 'Marrow, I have shots fired and no threat called. Confirm your target.', 'radio');
       }
@@ -487,7 +487,8 @@
         if (e.state === 'combat' && this.rng() > e.morale + 0.35) this.surrender(e);
       } else if (e.type === 'civ' && e.state !== 'cuffed') e.state = 'cower';
     }
-    controlledOrPeaceful(e) { return e.type === 'civ' || ['surrender', 'comply', 'cuffed', 'idle'].includes(e.state); }
+    /* A stray round into an armed man nobody could see is not an execution; one he was in plain view for is. */
+    controlledOrPeaceful(e, src) { return e.type === 'civ' || ['surrender', 'comply', 'cuffed'].includes(e.state) || (e.state === 'idle' && this.world.los(src.x, src.y, e.x, e.y)); }
     kill(e, src, a, zone) {
       const incap = e.type !== 'player' && zone !== 'head' && e.hp > -45 && this.rng.chance(0.35);
       e.hp = Math.min(e.hp, 0); e.bleed = 0; e.fallA = a; e.fallS = this.rng();
@@ -740,7 +741,7 @@
     }
     friendlyInLine(m, foe) {
       const d = SW.dist(m, foe), dx = (foe.x - m.x) / d, dy = (foe.y - m.y) / d;
-      return this.ents.some((q) => q !== m && q !== foe && this.alive(q) && q.type !== 'suspect' && (() => { const t = (q.x - m.x) * dx + (q.y - m.y) * dy; return t > 0 && t < d && Math.abs((q.x - m.x) * dy - (q.y - m.y) * dx) < 0.4; })());
+      return this.ents.some((q) => q !== m && q !== foe && this.alive(q) && q.type !== 'suspect' && (() => { const t = (q.x - m.x) * dx + (q.y - m.y) * dy; return t > 0 && t < d + (q.type === 'civ' ? 7 : 0) && Math.abs((q.x - m.x) * dy - (q.y - m.y) * dx) < 0.4; })());
     }
     trail(i) { const p = this.player, a = p.a + Math.PI + [0.5, -0.5, 0][i], r = [0.95, 1.1, 1.8][i]; const c = this.world.cast(p.x, p.y, Math.cos(a), Math.sin(a), r, 'move'); return { x: p.x + Math.cos(a) * Math.max(0, c - 0.3), y: p.y + Math.sin(a) * Math.max(0, c - 0.3) }; }
     yieldTo(m, dt) { // step aside when the player walks into you

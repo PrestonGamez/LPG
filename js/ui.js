@@ -68,11 +68,11 @@
   UI.brief = (id) => {
     const m = SW.MISSIONS[id], b = m.brief, S = SW.save; S.entry = S.entry || 'front';
     show(`<section class="page"><header><div><p class="mono">${m.date} ${m.time}, ${m.place}</p><h1>${m.title}</h1></div></header>
-      <div class="brief"><div><h3>911 recording</h3><div class="tape">${b.transcript.map(([t, w, x]) => `<div><span>${t}</span>${w ? `<b class="${w === 'CALLER' ? 'caller' : ''}">${w}</b><p class="${w === 'CALLER' ? 'caller' : ''}">${x}</p>` : `<em>${x}</em>`}</div>`).join('')}</div></div>
-      <div style="display:grid;gap:22px;align-content:start"><p>${b.summary}</p><ul>${b.intel.map((x) => `<li>${x}</li>`).join('')}</ul>
-      <div><h3>Entry</h3><div class="opts">${Object.entries(m.spawns).map(([k, s]) => `<button class="opt" data-a="entry" data-v="${k}" aria-pressed="${S.entry === k}">${s.name}<small>${s.note}</small></button>`).join('')}</div></div>
+      <div class="brief"><div class="col"><h3>911 recording</h3><div class="tape">${b.transcript.map(([t, w, x]) => `<div><span>${t}</span>${w ? `<b class="${w === 'CALLER' ? 'caller' : ''}">${w}</b><p class="${w === 'CALLER' ? 'caller' : ''}">${x}</p>` : `<em>${x}</em>`}</div>`).join('')}</div>
       <div><h3>Team</h3><div class="opts">${[[0, 'Alone'], [1, 'One teammate'], [2, 'Two'], [3, 'Three']].map(([v, t]) => `<button class="opt" data-a="team" data-v="${v}" aria-pressed="${S.team === v}">${t}</button>`).join('')}</div></div>
-      <div><h3>Difficulty</h3><div class="opts">${Object.entries(SW.DIFFICULTY).map(([k, d]) => `<button class="opt" data-a="diff" data-v="${k}" aria-pressed="${S.difficulty === k}">${d.name}</button>`).join('')}</div></div></div></div>
+      <div><h3>Difficulty</h3><div class="opts">${Object.entries(SW.DIFFICULTY).map(([k, d]) => `<button class="opt" data-a="diff" data-v="${k}" aria-pressed="${S.difficulty === k}">${d.name}</button>`).join('')}</div></div></div>
+      <div class="col"><p>${b.summary}</p><ul>${b.intel.map((x) => `<li>${x}</li>`).join('')}</ul>
+      <div><h3>Entry</h3><div class="opts">${Object.entries(m.spawns).map(([k, s]) => `<button class="opt" data-a="entry" data-v="${k}" aria-pressed="${S.entry === k}">${s.name}<small>${s.note}</small></button>`).join('')}</div></div></div></div>
       <footer><button class="btn ghost" data-a="back">Back</button><button class="btn" data-a="next">Go to the armory</button></footer></section>`, {
       back: UI.chapters, next: () => UI.armory(() => UI.brief(id), id),
       entry: (v) => { S.entry = v; SW.store(); UI.brief(id); }, team: (v) => { S.team = +v; SW.store(); UI.brief(id); }, diff: (v) => { S.difficulty = v; SW.store(); UI.brief(id); },
@@ -97,7 +97,7 @@
       mid = `<div class="stage"><canvas id="op"></canvas><div class="nm"><h2>${G[tab].label}</h2></div></div><div class="opts">${Object.entries(G[tab].options).map(([k, o]) => `<button class="opt" data-a="gear" data-v="${k}" aria-pressed="${lo[tab] === k}">${o.name}${o.note ? `<small>${o.note}</small>` : ''}</button>`).join('')}</div>`;
       right = '';
     }
-    show(`<section class="page"><header><h1>Armory</h1></header><div class="arm"><div class="slots">${slots.map(([k, l, n]) => `<button data-a="tab" data-v="${k}" aria-pressed="${tab === k}"><b>${l}</b><small>${n}</small></button>`).join('')}</div><div class="bench">${mid}</div><div class="stats">${right}</div></div>
+    show(`<section class="page"><header><h1>Armory</h1></header><div class="arm ${isGun ? '' : 'gear'}"><div class="slots">${slots.map(([k, l, n]) => `<button data-a="tab" data-v="${k}" aria-pressed="${tab === k}"><b>${l}</b><small>${n}</small></button>`).join('')}</div><div class="bench">${mid}</div>${isGun ? `<div class="stats">${right}</div>` : ''}</div>
       <footer><button class="btn ghost" data-a="back">Back</button>${mission ? '<button class="btn" data-a="go">Deploy</button>' : ''}</footer></section>`, Object.assign({
       back, tab: (v) => { tab = v; UI.armory(back, mission); }, gun: (v) => { lo[tab] = v; SW.store(); UI.armory(back, mission); }, fin: (v) => { mods.finish = v; SW.store(); UI.armory(back, mission); }, gear: (v) => { lo[tab] = v; SW.store(); UI.armory(back, mission); }, go: () => SW.game.deploy(mission),
     }, isGun ? Object.fromEntries(Object.keys(mods).map((s) => ['change:' + s, (v) => { mods[s] = v; SW.store(); UI.armory(back, mission); const q = $(`select[name=${s}]`); if (q) q.focus(); }])) : {}));
@@ -135,11 +135,12 @@
   /* ---------- HUD ---------- */
   UI.hud = () => { const h = $('#hud'); h.innerHTML = '<div class="h-cam mono"></div><div class="h-goal"></div><div class="h-gun"></div><div class="h-body"></div><div class="h-say"></div><div class="h-use" hidden></div><div class="h-hint" style="opacity:0"></div><div class="h-ev" style="opacity:0"></div>'; h.hidden = false; UI.h = {}; for (const k of ['cam', 'goal', 'gun', 'body', 'say', 'use', 'hint', 'ev']) UI.h[k] = $('.h-' + k, h); UI.last = {}; clearTimeout(UI.hintT); };
   const put = (k, html) => { if (UI.last[k] !== html) { UI.last[k] = html; UI.h[k].innerHTML = html; } };
+  const count = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   UI.update = (sim) => {
     const p = sim.player, w = sim.weapon(), S = SW.save.settings;
     put('cam', S.overlay ? `<span class="rec">Unit 1-1, ${p.name}</span><br>${sim.m.date} ${sim.clock()}<br>${esc((sim.world.roomAt(p.x, p.y) || { name: 'Outside' }).name)}` : '');
     const n = (t, f) => sim.ents.filter((e) => e.type === t && f(e)).length, done = (e) => sim.controlled(e), nade = SW.GEAR.grenade.options[SW.save.loadout.grenade];
-    put('goal', sim.secure ? 'Scene secure<br><b>Hold Enter to hand over</b>' : `${n('suspect', done)} suspects controlled<br>${n('civ', done)} civilians safe<br>${sim.evidence.filter((v) => v.got).length} of ${sim.evidence.length} evidence`);
+    put('goal', sim.secure ? 'Scene secure<br><b>Hold Enter to hand over</b>' : `${count(n('suspect', done), 'suspect')} controlled<br>${count(n('civ', done), 'civilian')} safe<br>${sim.evidence.filter((v) => v.got).length} of ${sim.evidence.length} evidence`);
     put('gun', `<span>${w.name}${w.modes.length > 1 ? ', ' + w.modes[w.modeI].toLowerCase() : ''}</span><br><b>${p.reloadT > 0 && !w.shell ? '··' : w.ammoIn} <small>${w.shell ? w.shells + ' shells' : w.res.length + (w.res.length === 1 ? ' mag' : ' mags')}</small></b><br><span class="dim">${p.nades} ${nade.sting ? 'stinger' : 'flashbang'}${p.nades === 1 ? '' : 's'}</span>`);
     const st = p.hp <= 0 ? 'Down' : p.hp > 85 ? 'Unhurt' : p.hp > 55 ? 'Wounded' : p.hp > 25 ? 'Badly wounded' : 'Critical';
     put('body', `<span class="${p.hp < 85 ? 'hurt' : ''}">${st}</span>${p.bleed > 0 ? `<br><b class="hurt">Bleeding. ${p.bandT > 0 ? 'Applying pressure…' : p.bandages ? 'Hold H' : 'No bandages left'}</b>` : ''}<br><span class="dim">Armor ${p.armor.hp > 0 ? Math.round((p.armor.hp / SW.GEAR.armor.options[SW.save.loadout.armor].plates) * 100) + '%' : 'broken'}, ${p.bandages} bandages</span>`);

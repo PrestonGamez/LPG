@@ -1,7 +1,7 @@
 /* People and guns from above, drawn once each at double size and cached.
    Everything faces +x; units are metres. */
 (function (root) {
-  const SW = root.SW, S = 128, TAU = SW.TAU, cache = new Map();
+  const SW = root.SW, S = 160, TAU = SW.TAU, cache = new Map();
   const SKIN_G = '#4b4a44';
   SW.SPR = S;
   const make = (key, w, h, draw) => {
@@ -43,7 +43,7 @@
 
   const head = (g, k, x, y) => {
     if (k.op) {
-      ell(g, x, y, 0.135, 0.115, k.shell, 0, 0.45);
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x - 0.01, y, 0.155, 0.138, 0, 0, TAU); g.fill(); ell(g, x, y, 0.135, 0.115, k.shell, 0, 0.45);
       g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 0.012; g.beginPath(); g.moveTo(x - 0.08, y - 0.092); g.lineTo(x + 0.05, y - 0.1); g.moveTo(x - 0.08, y + 0.092); g.lineTo(x + 0.05, y + 0.1); g.stroke();
       ell(g, x - 0.01, y - 0.117, 0.045, 0.026, '#1d1f21'); ell(g, x - 0.01, y + 0.117, 0.045, 0.026, '#1d1f21'); // headset cups
       rect(g, x - 0.1, y - 0.028, 0.05, 0.056, sh2(k.shell, 0.7), 0.01);
@@ -71,10 +71,18 @@
     else if (k.style === 'vest') { rect(g, x - 0.13, -0.17, 0.25, 0.34, '#24262a', 0.035); rect(g, x + 0.07, -0.12, 0.06, 0.24, '#1a1c1f', 0.012); }
     else if (k.style === 'tank') { ell(g, x, -0.22, 0.075, 0.06, k.skin); ell(g, x, 0.22, 0.075, 0.06, k.skin); }
   };
-  const arms = (g, k, pts, side) => { // shoulder -> elbow -> hand; short sleeves show skin
-    const bare = !k.op && k.style !== 'flannel' && k.style !== 'hoodie';
-    limb(g, pts, 0.1, bare ? k.skin : k.top); if (bare && k.style !== 'tank') ell(g, pts[0], pts[1], 0.075, 0.07, k.top);
-    ell(g, pts[4], pts[5], 0.044, 0.038, k.op ? SKIN_G : k.skin);
+  /* shoulder -> elbow -> wrist, as two tapered segments with a real bend */
+  const seg = (g, x1, y1, x2, y2, w1, w2, c) => {
+    const a = Math.atan2(y2 - y1, x2 - x1), nx = -Math.sin(a), ny = Math.cos(a), q = g.createLinearGradient(x1 + nx * w1, y1 + ny * w1, x1 - nx * w1, y1 - ny * w1);
+    q.addColorStop(0, sh(c, 0.5)); q.addColorStop(0.45, sh(c, 1.12)); q.addColorStop(0.65, c); q.addColorStop(1, sh(c, 0.5)); g.fillStyle = q;
+    g.beginPath(); g.arc(x1, y1, w1, a + Math.PI / 2, a - Math.PI / 2); g.arc(x2, y2, w2, a - Math.PI / 2, a + Math.PI / 2); g.closePath(); g.fill(); g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 0.006; g.stroke();
+  };
+  const arms = (g, k, p) => { // short sleeves show skin
+    const bare = !k.op && k.style !== 'flannel' && k.style !== 'hoodie', ex = p[2] * 0.82 + (p[0] + p[4]) * 0.09, ey = p[3] * 0.82 + (p[1] + p[5]) * 0.09, c = bare ? k.skin : k.top;
+    seg(g, p[0], p[1], ex, ey, 0.062, 0.048, k.style === 'tank' ? k.skin : k.top); seg(g, ex, ey, p[4], p[5], 0.046, 0.032, c);
+    if (k.op) { ell(g, ex, ey, 0.05, 0.044, sh2(k.kit, 0.8), Math.atan2(p[5] - ey, p[4] - ex)); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 0.007; for (const t of [0.4, 0.62]) { const x = p[0] + (ex - p[0]) * t, y = p[1] + (ey - p[1]) * t, a = Math.atan2(ey - p[1], ex - p[0]) + 1.57; g.beginPath(); g.moveTo(x - Math.cos(a) * 0.045, y - Math.sin(a) * 0.045); g.lineTo(x + Math.cos(a) * 0.045, y + Math.sin(a) * 0.045); g.stroke(); } }
+    const h = Math.atan2(p[5] - ey, p[4] - ex); ell(g, p[4], p[5], 0.042, 0.033, k.op ? SKIN_G : k.skin, h);
+    g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 0.005; for (const o of [-0.012, 0, 0.012]) { g.beginPath(); g.moveTo(p[4] + Math.cos(h) * 0.012 - Math.sin(h) * o, p[5] + Math.sin(h) * 0.012 + Math.cos(h) * o); g.lineTo(p[4] + Math.cos(h) * 0.038 - Math.sin(h) * o, p[5] + Math.sin(h) * 0.038 + Math.cos(h) * o); g.stroke(); }
   };
 
   SW.person = (k, pose, gun, gopt) => make([k.key, pose, gun, JSON.stringify(gopt || 0)].join('|'), pose === 'dead' ? 2.2 : 1.7, pose === 'dead' ? 1.7 : 1.4, (g) => {
