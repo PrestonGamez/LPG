@@ -9,7 +9,7 @@
   const demo = () => {
     const sim = new SW.Sim(SW.MISSIONS['open-line'], { loadout: SW.defaultLoadout(), team: 0, seed: 3, entry: 'front' }), p = sim.player;
     p.x = 10.5; p.y = 16.2; p.a = -2.2; p.lightOn = true;
-    const f = sim.ents.find((e) => e.key === 'pike'); f.state = 'idle';
+    const f = sim.ents.find((e) => e.key === 'pineda'); f.state = 'idle';
     const spots = [[5.4, 11.2, 0.7], [11.8, 11.6, 2.2], [7.2, 9.2, 1.3], [-9, -9, 0], [6, 14.4, 0.4]]; let k = 0, side = 0;
     sim.scene = (t) => { p.a = -2.05 + Math.sin(t * 0.21) * 0.62 + Math.sin(t * 0.9) * 0.025; const s = Math.sin(t * 0.21) > 0 ? 1 : 0; if (s !== side) { side = s; k = (k + 1) % spots.length; } if (Math.abs(SW.angDiff(p.a, Math.atan2(f.y - p.y, f.x - p.x))) > 1.05 || f.placed === undefined) { [f.x, f.y, f.a] = spots[k]; f.placed = 1; } };
     return sim;
@@ -23,14 +23,14 @@
   G.deploy = (id) => {
     const m = SW.MISSIONS[id], S = SW.save; let sim, rend; G.mode = 'load'; document.body.classList.remove('playing'); $('#hud').hidden = $('#cross').hidden = true;
     UI.loading(m.title, `${m.date} ${m.time}, ${m.place}`, [
-      ['En route. Lights off two blocks out.', () => { sim = new SW.Sim(m, { loadout: UI.loadout(), team: S.team, difficulty: S.difficulty, entry: S.entry || 'front', seed: G.seed || (Date.now() & 0xffffff) }); }, 700],
-      ['Patrol has the street closed. Neighbors are awake and watching.', () => { rend = new SW.Renderer(cv, sim, {}); }, 900],
-      ['Dispatch still has the line open. She has not spoken since 02:44.', () => rend.draw(0), 1100],
+      [m.load[0], () => { sim = new SW.Sim(m, { loadout: UI.loadout(m), team: S.team, difficulty: S.difficulty, entry: S.entry, seed: G.seed || (Date.now() & 0xffffff) }); }, 700],
+      [m.load[1], () => { rend = new SW.Renderer(cv, sim, {}); }, 900],
+      [m.load[2], () => rend.draw(0), 1100],
     ], () => {
       G.sim = sim; G.rend = rend; G.mode = 'play'; UI.clear(); UI.hud(); $('#cross').hidden = false; document.body.classList.add('playing');
       for (const k in keys) keys[k] = false; for (const k in press) delete press[k]; mouse.l = mouse.r = mouse.ads = false; orders = null; slow = 1; acc = 0; seenTips = {};
-      SW.audio.start(); SW.audio.ambience('house'); SW.audio.world = sim.world; SW.audio.ear = sim.player;
-      sim.say('TOC', 'Marrow, line is still open. Entry is yours when you are ready.', 'radio');
+      SW.audio.start(); SW.audio.ambience(m.ambience || 'house'); SW.audio.world = sim.world; SW.audio.ear = sim.player;
+      sim.say(m.voice.radio, m.voice.open, 'radio');
       UI.hint('F uses doors and objects. V shouts. Space gives orders. Esc shows every control.', 7000);
     });
   };
@@ -97,6 +97,7 @@
       G.rend.on(e); SW.audio.on(e, me);
       if (e.t === 'say') UI.say(e); else if (e.t === 'hint') UI.hint(e.text); else if (e.t === 'evidence') UI.evidence(e.v);
       if (e.t === 'hit' && e.player) tip('bleed', 'You are hit. Get out of the line of fire, then hold H to stop the bleeding.');
+      if (e.t === 'bomber') tip('vest', 'He is wearing a vest. Stop him before he reaches you. The head is safest.');
       if (e.t === 'reach') tip('reach', 'He is going for a weapon.');
     }
     s.events.length = 0;
@@ -117,7 +118,7 @@
     while (acc >= 1 / 60 && steps < 6) { s.step(1 / 60, input()); acc -= 1 / 60; steps++; if (s.over) break; }
     if (steps >= 6) acc = 0;
     G.rend.aim = G.rend.toWorld(mouse.x, mouse.y); events();
-    thump -= dt * slow; if (thump <= 0) { thump = 1.15; if (s.power) SW.audio.play('thump', { x: 22.7, y: 13.2 }); } // the pill press
+    thump -= dt * slow; if (thump <= 0) { const h = s.m.thump; thump = h.every; if (s.power) SW.audio.play(h.sound, h); } // a machine somewhere in the building
     G.rend.draw(dt * slow);
     const c = $('#cross'), w = s.weapon(), p = s.player; c.style.transform = `translate(${mouse.x}px,${mouse.y}px)`;
     if (now - hudT > 90) { hudT = now; UI.update(s); const a = G.rend.aim, d = Math.hypot(a.x - p.x, a.y - p.y), r = Math.max(8, Math.tan((p.ads ? w.ads : w.hip) * (1 + p.speed * 0.32 + p.bloom * 1.5)) * d * G.rend.z / G.rend.k * 2); c.lastChild.style.width = c.lastChild.style.height = Math.min(150, r) + 'px'; c.className = (p.low ? 'no ' : '') + (p.ads && r < 14 ? 'ads' : ''); }

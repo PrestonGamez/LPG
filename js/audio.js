@@ -38,6 +38,7 @@
     hit(d, t) { burst(d, 'lowpass', 900, 1, 0.75, 0.085, t, 170); tone(d, 'sine', 140, 70, 0.5, 0.08, t); }, plate(d, t) { tone(d, 'square', 820, 420, 0.13, 0.05, t); }, impact(d, t, e) { burst(d, 'bandpass', e.mat === 1 ? 2600 : 1100, 1.4, 0.32, 0.055, t); }, fall(d, t) { tone(d, 'sine', 95, 38, 0.9, 0.17, t); burst(d, 'lowpass', 360, 0.8, 0.5, 0.2, t + 0.04); },
     squelch(d, t) { burst(d, 'bandpass', 1900, 1.4, 0.1, 0.08, t); tone(d, 'sine', 1180, 1180, 0.035, 0.05, t + 0.02); }, shout(d, t) { for (const [a, b] of [[0, 0.16], [0.19, 0.13], [0.36, 0.26]]) { const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(165 + Math.random() * 30, t + a); o.frequency.linearRampToValueAtTime(128, t + a + b); f.type = 'bandpass'; f.frequency.value = 720 + Math.random() * 500; f.Q.value = 1.6; g.gain.setValueAtTime(0.0001, t + a); g.gain.linearRampToValueAtTime(0.42, t + a + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + a + b); o.connect(f); f.connect(g); g.connect(d); o.start(t + a); o.stop(t + a + b + 0.02); } },
     ui(d, t) { burst(d, 'bandpass', 2300, 5, 0.12, 0.022, t); }, nvg(d, t) { tone(d, 'sine', 2600, 7200, 0.03, 0.5, t); }, power(d, t) { tone(d, 'sawtooth', 100, 26, 0.32, 0.65, t); burst(d, 'lowpass', 600, 1, 0.6, 0.14, t); }, thump(d, t) { tone(d, 'sine', 62, 36, 0.55, 0.16, t); burst(d, 'lowpass', 260, 1, 0.25, 0.1, t); },
+    gen(d, t) { tone(d, 'sine', 74, 48, 0.2, 0.09, t); burst(d, 'lowpass', 480, 1, 0.09, 0.06, t); },
     gasp(d, t) { burst(d, 'bandpass', 1500, 1.3, 0.35, 0.28, t, 2500); },
   };
   A.play = (name, e) => { if (!ac || ac.state !== 'running' || !S[name]) return; S[name](place(e), ac.currentTime, e || {}); };
@@ -51,6 +52,7 @@
   A.ambience = (kind) => {
     A.stopAmb(); A.wantAmb = kind; if (!ac) return;
     const add = (type, f, q, v) => { const s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = ac.createGain(); g.gain.value = v; s.connect(b); b.connect(g); g.connect(out); s.start(); amb.push(s); };
+    if (kind === 'night') { for (const [f, r, v] of [[4300, 13, 0.006], [4850, 17, 0.004]]) { const o = ac.createOscillator(), g = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain(); o.frequency.value = f; l.type = 'square'; l.frequency.value = r; g.gain.value = v; lg.gain.value = v; l.connect(lg); lg.connect(g.gain); o.connect(g); g.connect(out); o.start(); l.start(); amb.push(o, l); } } // crickets
     add('highpass', 5200, 0.4, 0.012); add('lowpass', 210, 0.7, kind === 'menu' ? 0.2 : 0.13);
     for (const [f, v] of kind === 'menu' ? [[41, 0.09], [61.4, 0.035], [82.6, 0.02]] : [[48, 0.045], [60, 0.018]]) { const o = ac.createOscillator(), g = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain(); o.frequency.value = f; g.gain.value = v; l.frequency.value = 0.07 + f / 900; lg.gain.value = v * 0.6; l.connect(lg); lg.connect(g.gain); o.connect(g); g.connect(out); o.start(); l.start(); amb.push(o, l); }
   };

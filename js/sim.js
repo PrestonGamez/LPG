@@ -32,22 +32,25 @@
       this.clearT = 0;
       this.nextId = 1;
 
-      const lo = o.loadout, sp = mission.spawns[o.entry] || mission.spawns.front;
+      this.voice = mission.voice;
+      this.traps = [];
+      for (const g of mission.traps || []) { const q = this.rng.pick(g); if (q) this.traps.push(Object.assign({ off: false, known: false }, q)); }
+      const lo = o.loadout, sp = mission.spawns[o.entry] || Object.values(mission.spawns)[0];
       const G = SW.GEAR;
-      const mk = (id) => { const w = SW.buildWeapon(id, SW.modsFor(lo, id)); w.ammoIn = w.mag; w.res = []; if (w.shell) w.shells = w.mag * w.spares; else for (let i = 0; i < w.spares; i++) w.res.push(w.mag); w.modeI = 0; return w; };
+      const mk = (id) => { const w = SW.buildWeapon(id, SW.modsFor(lo, id, mission)); w.ammoIn = w.mag; w.res = []; if (w.shell) w.shells = w.mag * w.spares; else for (let i = 0; i < w.spares; i++) w.res.push(w.mag); w.modeI = 0; return w; };
       const armor = G.armor.options[lo.armor], helmet = G.helmet.options[lo.helmet];
       const p = (this.player = this.add('player', sp.x, sp.y, sp.a, {
-        name: 'Marrow', armor: { soak: armor.soak, hp: armor.plates }, headMul: helmet.head, nvgOk: !!helmet.nvg, moveMul: armor.speed,
+        name: this.voice.me, armor: { soak: armor.soak, hp: armor.plates }, headMul: helmet.head, nvgOk: !!helmet.nvg, moveMul: armor.speed,
         weapons: [mk(lo.primary), mk(lo.secondary)], wi: 0, nades: G.grenade.options[lo.grenade].count, sting: !!G.grenade.options[lo.grenade].sting,
         tool: lo.tool, toolN: G.tool.options[lo.tool].count, bandages: 3, lightOn: false, nvg: false,
         cool: 0, reloadT: 0, swapT: 0, bloom: 0, kick: 0, useT: 0, useMax: 0, useKey: null, toolT: 0, uniform: lo.uniform,
       }));
       this.mates = [];
-      const names = ['Okafor', 'Lindqvist', 'Bautista'];
+      const names = this.voice.team;
       const back = { x: -Math.cos(sp.a), y: -Math.sin(sp.a) }, side = { x: -back.y, y: back.x };
       for (let i = 0; i < (o.team || 0); i++) {
         const off = [0.8, -0.8, 0.2][i], b = [0.7, 0.9, 1.6][i];
-        const w = SW.buildWeapon(['mk18', 'mp5', 'mk18'][i], { optic: 't2', muzzle: i === 1 ? 'none' : 'a2', light: 'm600', ammo: 'jhp', finish: 'black' });
+        const w = SW.buildWeapon(this.voice.guns[i], { optic: 't2', muzzle: this.voice.muzzle || (i === 1 ? 'none' : 'a2'), light: 'm600', ammo: this.voice.muzzle ? 'fmj' : 'jhp', finish: 'black' });
         w.ammoIn = 30;
         this.mates.push(this.add('mate', sp.x + back.x * b + side.x * off, sp.y + back.y * b + side.y * off, sp.a, {
           name: names[i], call: ['Two', 'Three', 'Four'][i], idx: i, armor: { soak: 0.25, hp: 150 }, headMul: 0.7, moveMul: 1, weapon: w,
@@ -101,7 +104,7 @@
       if (e.state === 'idle') {
         e.state = 'alert'; e.thinkT = this.rng.range(0.4, 1.1) * this.diff.react;
         e.plan = e.hide ? 'hold' : e.stay ? (this.rng.chance(0.7) ? 'hold' : 'investigate') : (this.rng.chance(0.55) ? 'investigate' : 'hold');
-        if (this.rng.chance(0.4)) this.say(null, this.rng.pick(['(a man’s voice) “You hear that?”', '(floorboards, then silence)', '(a man’s voice) “Kill the TV.”', '(something heavy is dragged)']), 'heard');
+        if (this.rng.chance(0.4)) this.say(null, this.rng.pick(this.voice.heard), 'heard');
       }
       e.heard = { x: x + this.rng.range(-0.8, 0.8), y: y + this.rng.range(-0.8, 0.8) };
     }
@@ -132,9 +135,10 @@
       }
       this.separate();
       this.stepNades(dt);
+      if (this.traps.length) this.stepTraps();
       // Is everyone accounted for?
       const open = this.ents.filter((e) => (e.type === 'suspect' || e.type === 'civ') && !this.controlled(e)).length;
-      if (!open) { if (!this.secure) { this.secure = true; this.ev('secure'); this.say('TOC', 'All subjects accounted for. Collect what you can, then hold Enter to hand over the scene.', 'radio'); } } else this.secure = false;
+      if (!open) { if (!this.secure) { this.secure = true; this.ev('secure'); this.say(this.voice.radio, this.voice.secure, 'radio'); } } else this.secure = false;
       if (this.player.hp <= 0) { this.failT = (this.failT || 0) + dt; if (this.failT > 3) this.finish('down'); }
     }
     finish(how) { this.over = how; this.ev('over', { how }); }
@@ -243,12 +247,12 @@
       };
       for (const e of this.ents) {
         if (e === p || e.type === 'mate') continue;
-        if (this.alive(e) && ['surrender', 'comply'].includes(e.state)) tryIt(e.x, e.y, { k: 'cuff', e, time: 1.5, label: 'Restrain ' + (e.type === 'civ' ? 'civilian' : 'suspect') }, 1.25);
+        if (this.alive(e) && ['surrender', 'comply'].includes(e.state)) tryIt(e.x, e.y, { k: 'cuff', e, time: 1.5, label: 'Restrain ' + (e.type === 'civ' ? 'civilian' : this.voice.foe) }, 1.25);
         else if (this.alive(e) && e.type === 'civ' && e.state === 'cower') tryIt(e.x, e.y, { k: 'cuff', e, time: 1.5, label: 'Restrain civilian' }, 1.25);
-        else if (!this.alive(e) && !e.reported) tryIt(e.x, e.y, { k: 'report', e, time: 0.9, label: 'Report to TOC' }, 1.25);
+        else if (!this.alive(e) && !e.reported) tryIt(e.x, e.y, { k: 'report', e, time: 0.9, label: 'Report to ' + this.voice.radio }, 1.25);
       }
       for (const g of this.items) if (!g.got) tryIt(g.x, g.y, { k: 'gun', g, time: 0.4, label: 'Secure ' + g.name }, 1.2);
-      for (const v of this.evidence) if (!v.got) tryIt(v.x, v.y, { k: 'ev', v, time: 0.7, label: 'Bag evidence: ' + v.name.toLowerCase() }, 1.45);
+      for (const v of this.evidence) if (!v.got) tryIt(v.x, v.y, { k: 'ev', v, time: 0.7, label: 'Bag evidence: ' + v.name.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase()) }, 1.45);
       for (const d of this.world.doors) if (!d.broken) {
         if (Math.hypot(d.cx - p.x, d.cy - p.y) < 1.5) {
           const locked = d.locked && d.known;
@@ -256,13 +260,14 @@
         }
       }
       for (const s of this.m.switches) tryIt(s.x, s.y, { k: 'switch', s, time: 0, label: 'Toggle ' + s.name }, 1.05);
-      const b = this.m.breaker; tryIt(b.x, b.y, { k: 'breaker', time: 0.5, label: this.power ? 'Cut power at the breaker' : 'Restore power' }, 1.15);
+      const b = this.m.breaker; tryIt(b.x, b.y, { k: 'breaker', time: 0.5, label: this.power ? b.cut || 'Cut power at the breaker' : 'Restore power' }, b.reach || 1.15);
+      for (const q of this.traps) if (!q.off) tryIt(q.x, q.y, { k: 'trap', q, time: 2.4, label: 'Cut the wire' }, 1.3);
       if (best && best.k !== 'door' && best.k !== 'pick' && !this.world.los(p.x, p.y, best.x, best.y) && Math.hypot(best.x - p.x, best.y - p.y) > 0.9) return null;
       return best;
     }
     use(p, i, dt) {
       const tg = (this.tg = this.target());
-      const key = tg ? tg.k + ((tg.e && tg.e.id) || (tg.d && tg.d.i) || (tg.v && tg.v.id) || (tg.g && tg.g.id) || '') : null;
+      const key = tg ? tg.k + ((tg.e && tg.e.id) || (tg.d && tg.d.i) || (tg.v && tg.v.id) || (tg.g && tg.g.id) || (tg.q && tg.q.x) || '') : null;
       if (!i.use || !tg) { p.useT = 0; p.useKey = null; return; }
       if (tg.time === 0) { if (i.usePressed) this.doUse(tg, p); return; }
       if (p.useKey !== key) { if (!i.usePressed && p.useKey !== null) return; if (!i.usePressed) return; p.useKey = key; p.useT = 0.0001; p.useMax = tg.time; return; }
@@ -278,17 +283,18 @@
       else if (tg.k === 'gun') { tg.g.got = true; this.ev('pickup'); this.say(who.name, 'Weapon secured.'); }
       else if (tg.k === 'ev') { tg.v.got = true; this.ev('pickup'); this.ev('evidence', { v: tg.v }); }
       else if (tg.k === 'switch') { const l = this.lights.find((q) => q.id === tg.s.light); if (l.broken || !this.power) this.ev('hint', { text: l.broken ? 'The bulb is gone.' : 'No power.' }); else { l.on = !l.on; this.ev('lights'); } this.ev('click', { x: tg.x, y: tg.y }); }
+      else if (tg.k === 'trap') { tg.q.off = true; this.ev('click', { x: tg.x, y: tg.y }); this.say(who.name, 'IED is safe.'); }
       else if (tg.k === 'breaker') { this.power = !this.power; this.ev('lights'); this.ev('power', { on: this.power }); this.noise(tg.x, tg.y, 6, 'door', who); }
     }
-    lit(l) { return l.on && !l.broken && (this.power || l.street); }
+    lit(l) { return l.on && !l.broken && (this.power || l.street || l.own); }
     cuff(e, who) {
       e.state = 'cuffed'; e.reported = true; e.fakeT = 0; this.ev('cuff', { x: e.x, y: e.y });
-      this.say(who.name, e.type === 'suspect' ? 'Suspect in custody.' : 'Civilian secured.');
+      this.say(who.name, e.type === 'suspect' ? this.voice.held : 'Civilian secured.');
     }
     report(e, who) {
       e.reported = true; this.stats.reported++;
-      this.say(who.name, e.type === 'mate' ? `Officer down, ${e.name}. Need a medic inside.` : `One ${e.type === 'suspect' ? 'suspect' : 'civilian'} down.`);
-      this.say('TOC', e.state === 'incap' ? 'Copy. EMS is staged and waiting for you to clear.' : 'Copy. Marked deceased at ' + this.clock() + '.', 'radio');
+      this.say(who.name, e.type === 'mate' ? `Officer down, ${e.name}. Need a medic inside.` : `One ${e.type === 'suspect' ? this.voice.foe : 'civilian'} down.`);
+      this.say(this.voice.radio, e.state === 'incap' ? this.voice.wounded : 'Copy. Marked deceased at ' + this.clock() + '.', 'radio');
     }
     clock() {
       const [h, m] = this.m.time.split(':').map(Number), s = h * 3600 + m * 60 + Math.floor(this.t);
@@ -444,7 +450,7 @@
         this.ev('tracer', { x1: x, y1: y, x2: hx, y2: hy });
         // lamps can be shot out
         for (const l of this.lights) if (!l.broken && l.prop && Math.abs((l.x - x) * dy - (l.y - y) * dx) < 0.3 && (l.x - x) * dx + (l.y - y) * dy > 0 && (l.x - x) * dx + (l.y - y) * dy < d + 0.5) { l.broken = true; this.ev('lights'); this.ev('glass', { x: l.x, y: l.y }); }
-        if (h.cell < 0) return;
+        if (h.cell < 0 || h.mat === SW.MAT.VOID) return;
         this.ev('impact', { x: hx, y: hy, nx: h.nx, ny: h.ny, mat: h.mat });
         left -= d;
         let loss = { 1: 1, 2: 1 - w.pen, 3: 0.35, 4: 0.75, 5: 0.06, 6: 0.3 }[h.mat];
@@ -453,7 +459,7 @@
         pow *= 1 - loss; if (pow < 0.12) return;
         // step through the material
         let go = d + 0.02, guard = 0;
-        for (; guard < 60; guard++) { const c = wd.cell(x + dx * go, y + dy * go); if (c < 0) return; const m2 = wd.g[c]; if (m2 === 0 || (m2 === 6 && !wd.doorBlocks(c, false)) || m2 === 5) break; if (m2 === SW.MAT.BRICK) return; go += 0.05; }
+        for (; guard < 60; guard++) { const c = wd.cell(x + dx * go, y + dy * go); if (c < 0) return; const m2 = wd.g[c]; if (m2 === 0 || (m2 === 6 && !wd.doorBlocks(c, false)) || m2 === 5) break; if (m2 === SW.MAT.BRICK || m2 === SW.MAT.VOID) return; go += 0.05; }
         x += dx * go; y += dy * go; left -= go - d;
         if (h.mat === SW.MAT.DRYWALL || h.mat === SW.MAT.DOOR) this.ev('impact', { x, y, nx: dx, ny: dy, mat: h.mat, exit: true });
       }
@@ -477,7 +483,7 @@
       const own = src && (src.type === 'player' || src.type === 'mate');
       if (own && (e.type === 'civ' || (e.type === 'suspect' && !threat)) && !e.wronged && this.controlledOrPeaceful(e, src)) {
         e.wronged = true; this.stats.unlawful.push({ name: e.name, by: src.name, type: e.type, state: e.state });
-        this.say('TOC', 'Marrow, I have shots fired and no threat called. Confirm your target.', 'radio');
+        this.say(this.voice.radio, this.voice.warn, 'radio');
       }
       if (e.hp <= 0) this.kill(e, src, a, zone);
       else if (e.type === 'suspect') {
@@ -494,13 +500,15 @@
       e.hp = Math.min(e.hp, 0); e.bleed = 0; e.fallA = a; e.fallS = this.rng();
       e.state = incap ? 'incap' : 'dead'; e.lightOn = false;
       this.ev('fall', { x: e.x, y: e.y, a, id: e.id, type: e.type });
+      if (e.gun === 'vest' && !e.blown && zone !== 'head' && this.rng.chance(0.4)) { this.ev('hint', { text: 'His thumb came off the switch. Move!' }); this.after(0.7, () => this.detonate(e)); }
       if (e.type === 'suspect' && e.armed) this.dropGun(e);
       if (e.type === 'civ') { this.stats.civDead += incap ? 0 : 1; }
-      if (e.type === 'mate') { this.stats.mateDown++; const o = this.mates.find((m) => this.alive(m)); this.say(o ? o.name : 'TOC', o ? `${e.name} is hit! ${e.name} is down!` : `We lost ${e.name}’s vitals. Marrow, answer me.`, o ? 'team' : 'radio'); }
+      if (e.type === 'mate') { this.stats.mateDown++; const o = this.mates.find((m) => this.alive(m)); this.say(o ? o.name : this.voice.radio, o ? `${e.name} is hit! ${e.name} is down!` : `We lost ${e.name}. ${this.voice.me}, answer me.`, o ? 'team' : 'radio'); }
       if (e.type === 'player') this.ev('playerdown');
     }
     dropGun(e) {
       if (!e.armed) return; e.armed = false;
+      if (e.gun === 'vest') return; // he is still wearing it
       const a = this.rng.range(0, SW.TAU), it = { id: this.nextId++, x: e.x + Math.cos(a) * 0.45, y: e.y + Math.sin(a) * 0.45, a: this.rng.range(0, SW.TAU), gun: e.gun, name: e.gunT.name, got: false };
       this.world.collide(it, 0.1); this.items.push(it); this.ev('clatter', { x: it.x, y: it.y });
     }
@@ -509,7 +517,7 @@
     shout(who) {
       if ((who.shoutT || 0) > this.t) return;
       who.shoutT = this.t + 1.3;
-      this.say(who.name, this.rng.pick(['Police! Show me your hands!', 'Metro SWAT! Drop it!', 'Get on the ground! Now!', 'Hands! Let me see your hands!']), 'shout');
+      this.say(who.name, this.rng.pick(this.voice.shouts), 'shout');
       this.ev('shout', { x: who.x, y: who.y }); this.noise(who.x, who.y, 13, 'shout', who);
       for (const e of this.ents) {
         if (!this.alive(e) || (e.type !== 'suspect' && e.type !== 'civ')) continue;
@@ -528,7 +536,7 @@
       e.state = 'surrender'; e.path = null; e.compT = 0;
       if (e.fake) { e.fakeT = this.rng.range(3, 6); }
       else this.dropGun(e);
-      this.say(null, this.rng.pick(['“Okay! Okay, don’t shoot!”', '“I’m done, I’m done.”', '“Please. I got nothing.”']), 'heard');
+      this.say(null, this.rng.pick(this.voice.gaveUp), 'heard');
     }
 
     /* ---------- movement helpers ---------- */
@@ -559,7 +567,7 @@
     /* 0..1: how lit a spot is, for suspects trying to see you. */
     lightAt(x, y) {
       let v = 0.12;
-      for (const l of this.lights) { if (!this.lit(l)) continue; const d = Math.hypot(l.x - x, l.y - y); if (d < l.r && this.world.los(l.x, l.y, x, y)) v += l.a * Math.pow(1 - d / l.r, 1.3); }
+      for (const l of this.lights) { if (!this.lit(l)) continue; const d = Math.hypot(l.x - x, l.y - y); if (d >= l.r) continue; this.world.voidOpen = !!l.out; const reach = this.world.los(l.x, l.y, x, y); this.world.voidOpen = false; if (reach) v += l.a * Math.pow(1 - d / l.r, 1.3); }
       return Math.min(1, v);
     }
 
@@ -617,6 +625,7 @@
       }
       if (e.state === 'combat') {
         const ls = e.lastSeen; if (!ls) { e.state = 'alert'; e.heard = null; return; }
+        if (e.gun === 'vest' && !e.blown) { this.stepBomber(e, dt, see, sd, ls); return; }
         const ta = Math.atan2(ls.y - e.y, ls.x - e.x);
         if (e.path) { this.follow(e, dt, 2.5, see ? ta : undefined); } else e.a = turn(e.a, ta, dt * 8);
         e.aimT -= dt;
@@ -638,6 +647,38 @@
             else if (gone > 14) { e.state = 'alert'; e.sus = 0.6; e.plan = 'hold'; e.heard = { x: ls.x, y: ls.y }; }
           }
         }
+      }
+    }
+    /* A man in a vest does not need to aim. He needs to get close. */
+    stepBomber(e, dt, see, sd, ls) {
+      if (!e.called) { e.called = true; e.aimT = 0.55; this.say(null, this.voice.bomber, 'heard'); this.ev('bomber', { x: e.x, y: e.y }); }
+      e.aimT -= dt; if (e.aimT > 0) { e.a = turn(e.a, Math.atan2(ls.y - e.y, ls.x - e.x), dt * 8); return; }
+      if (see && sd < 1.7) { this.detonate(e); return; }
+      e.reT = (e.reT || 0) - dt; if (!e.path || e.reT <= 0) { e.reT = 0.35; if (!this.goTo(e, ls.x, ls.y)) e.reT = 1.5; }
+      if (e.path) this.follow(e, dt, 3.25);
+      if (!see && this.t - ls.t > 2.5) { const o = this.nearestOp(e); if (o && SW.dist(o, e) < 9) e.lastSeen = { x: o.x, y: o.y, t: this.t }; else { e.state = 'alert'; e.sus = 0.7; e.path = null; e.plan = 'hold'; e.called = false; } }
+    }
+    detonate(e) {
+      if (e.blown) return; e.blown = true;
+      this.blast(e.x, e.y, e);
+      if (e.state !== 'dead') { e.hp = 0; e.armed = false; if (e.state !== 'incap') this.kill(e, null, e.a, 'head'); e.state = 'dead'; }
+    }
+    blast(x, y, who) {
+      this.ev('boom', { x, y }); this.noise(x, y, 50, 'bang', who);
+      for (const d of this.world.doors) if (!d.broken && Math.hypot(d.cx - x, d.cy - y) < 1.8) this.breakDoor(d, { x, y }, 'c2');
+      for (const e of this.ents) {
+        const d = Math.hypot(e.x - x, e.y - y); if (e === who || d > 5.5 || !this.alive(e) || !this.world.los(e.x, e.y, x, y)) continue;
+        this.damage(e, 150 * Math.pow(1 - d / 5.5, 1.35), Math.atan2(e.y - y, e.x - x), who, 'torso', 1.5);
+        if (this.alive(e)) this.stun(e, 4.5 - d * 0.5, who || e);
+      }
+      for (const q of this.traps) if (!q.off && Math.hypot(q.x - x, q.y - y) < 2) { q.off = true; this.after(0.12, () => this.blast(q.x, q.y, null)); }
+    }
+    stepTraps() {
+      const p = this.player;
+      for (const q of this.traps) {
+        if (q.off) continue;
+        if (!q.known) { const m = this.mates.find((k) => this.alive(k) && SW.dist(k, q) < 3 && this.world.los(k.x, k.y, q.x, q.y)); if (m) { q.known = true; this.say(m.name, 'IED! On the ground, right there. Watch your feet.'); } }
+        if (p.hp > 0 && SW.dist(p, q) < 0.34) { q.off = true; this.ev('hint', { text: 'Pressure plate.' }); this.blast(q.x, q.y, null); }
       }
     }
     nearestOp(e) { let b = null, bd = 1e9; for (const m of [this.player, ...this.mates]) if (this.alive(m)) { const d = SW.dist(m, e); if (d < bd) { bd = d; b = m; } } return b; }
@@ -770,7 +811,7 @@
       const arrested = sus.filter((e) => e.state === 'cuffed').length, wounded = sus.filter((e) => e.state === 'incap').length;
       const saved = civ.filter((e) => this.alive(e)).length, unlawful = S.unlawful;
       const lines = [
-        ['Suspects arrested', `${arrested} of ${sus.length}`, arrested * 8 + wounded * 4],
+        [this.voice.arrestLine || 'Suspects arrested', `${arrested} of ${sus.length}`, arrested * 8 + wounded * 4],
         ['Civilians alive', `${saved} of ${civ.length}`, (saved / civ.length) * 30],
         ['Evidence bagged', `${this.evidence.filter((v) => v.got).length} of ${this.evidence.length}`, (this.evidence.filter((v) => v.got).length / this.evidence.length) * 15],
         ['Weapons secured', `${this.items.filter((v) => v.got).length} of ${this.items.length}`, this.items.length ? (this.items.filter((v) => v.got).length / this.items.length) * 5 : 5],
@@ -781,7 +822,7 @@
       const done = this.over === 'done';
       return {
         how: this.over, score, lines, status: st, time: this.t, unlawful: unlawful.length, unlawfulNames: unlawful.map((u) => u.name),
-        workersSaved: ['ines', 'tomas', 'minh'].filter((k) => st[k] && st[k] !== 'dead' && st[k] !== 'loose').length,
+        saved: this.m.rescue.filter((k) => st[k] && st[k] !== 'dead' && st[k] !== 'loose').length,
         grade: !done ? 'F' : score >= 92 ? 'S' : score >= 80 ? 'A' : score >= 66 ? 'B' : score >= 50 ? 'C' : score >= 35 ? 'D' : 'F',
         people: [...sus, ...civ].map((e) => ({ name: e.name, age: e.age, type: e.type, status: st[e.key], wronged: !!e.wronged })),
         accuracy: S.shots ? Math.round((S.hits / S.shots) * 100) : null,

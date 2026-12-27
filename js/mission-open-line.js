@@ -6,8 +6,23 @@
   SW.MISSIONS['open-line'] = {
     id: 'open-line', chapter: 'swat', title: 'Open Line',
     place: '1417 Alder Court', time: '02:47', date: '14 NOV',
-    w: 31, h: 24,
-    outside: '#0d1118',
+    w: 31, h: 24, year: 2026,
+    // The house, the front walk and driveway, and the side yard. Everything else is black.
+    area: [[4, 3, 23, 14.25], [8.5, 17.25, 21.75, 5], [27, 8, 3.25, 14.25]],
+    thump: { x: 22.7, y: 13.2, every: 1.15, sound: 'thump' }, // the pill press
+    rescue: ['ines', 'tomas', 'minh'],
+    load: ['En route. Lights off two blocks out.', 'Patrol has the street closed. Neighbors are awake and watching.', 'Dispatch still has the line open. She has not spoken since 02:44.'],
+    voice: {
+      me: 'Marrow', unit: 'Unit 1-1', radio: 'TOC', foe: 'suspect', team: ['Okafor', 'Lindqvist', 'Bautista'], guns: ['mk18', 'mp5', 'mk18'],
+      open: 'Marrow, line is still open. Entry is yours when you are ready.',
+      secure: 'All subjects accounted for. Collect what you can, then hold Enter to hand over the scene.',
+      warn: 'Marrow, I have shots fired and no threat called. Confirm your target.',
+      wounded: 'Copy. EMS is staged and waiting for you to clear.', held: 'Suspect in custody.',
+      failed: 'Marrow did not walk out of Alder Court.', status: { wounded: 'Critical, with EMS', secured: 'In custody' },
+      shouts: ['Police! Show me your hands!', 'Metro SWAT! Drop it!', 'Get on the ground! Now!', 'Hands! Let me see your hands!'],
+      gaveUp: ['“Okay! Okay, don’t shoot!”', '“I’m done, I’m done.”', '“Please. I got nothing.”'],
+      heard: ['(a man’s voice) “You hear that?”', '(floorboards, then silence)', '(a man’s voice) “Kill the TV.”', '(something heavy is dragged)'],
+    },
     walls: [
       [4, 3, 26.75, 3, brick], [4, 17, 26.75, 17, brick], [4, 3, 4, 17, brick], [26.75, 3, 26.75, 17, brick],
       [4, 8, 26.75, 8], [4, 10, 26.75, 10],
@@ -93,9 +108,8 @@
       // yard
       { t: 'car', x: 21, y: 18.75, w: 4.75, h: 2, solid: 'low', c: '#3b4148' },
       { t: 'path', x: 9.75, y: 17.25, w: 1.5, h: 4.75 }, { t: 'drive', x: 20, y: 17.25, w: 7, h: 4.75 },
-      { t: 'bush', x: 5, y: 17.5, w: 1.25, h: 0.75, solid: 'low' }, { t: 'bush', x: 12.5, y: 17.5, w: 1.5, h: 0.75, solid: 'low' },
+      { t: 'bush', x: 12.5, y: 17.5, w: 1.5, h: 0.75, solid: 'low' },
       { t: 'trash', x: 28, y: 15.5, w: 0.75, h: 0.75, solid: 'low' }, { t: 'trash', x: 28, y: 16.5, w: 0.75, h: 0.75, solid: 'low' },
-      { t: 'ac', x: 2.5, y: 6, w: 1, h: 1, solid: 'low' },
     ],
     // flicker: 'tv' | 'bad' | 'police'
     lights: [
@@ -106,7 +120,7 @@
       { id: 'bath', x: 12, y: 5.4, r: 4, c: [190, 215, 200], a: 0.7, room: 'bath' },
       { id: 'monitor', x: 18.6, y: 4.9, r: 3.6, c: [110, 90, 170], a: 0.6, room: 'danny' },
       { id: 'porch', x: 10.5, y: 17.6, r: 4.5, c: [255, 190, 110], a: 0.6, out: true },
-      { id: 'police', x: 14, y: 23.6, r: 17, c: [200, 40, 40], c2: [50, 80, 220], a: 0.65, flicker: 'police', out: true, street: true },
+      { id: 'police', x: 14, y: 23.6, r: 18, c: [200, 40, 40], c2: [50, 80, 220], a: 0.65, flicker: 'police', out: true, street: true },
     ],
     switches: [
       { x: 13.4, y: 11.6, light: 'kitchen', name: 'kitchen light' }, { x: 11.2, y: 7.8, light: 'bath', name: 'bathroom light' },
@@ -115,8 +129,8 @@
     ],
     breaker: { x: 26.5, y: 12.4, name: 'breaker panel' },
     spawns: {
-      front: { name: 'Front door', x: 10.5, y: 20.5, a: -Math.PI / 2, note: 'Straight into the living room. The TV is on, so they will have trouble seeing out.' },
-      side: { name: 'Garage side door', x: 29, y: 13.5, a: Math.PI, note: 'Puts you beside the breaker panel, and beside whoever is guarding the garage.' },
+      front: { name: 'Front door', x: 10.5, y: 20, a: -Math.PI / 2, note: 'Straight into the living room. The TV is on, so they will have trouble seeing out.' },
+      side: { name: 'Garage side door', x: 28.3, y: 13.5, a: Math.PI, note: 'Puts you beside the breaker panel, and beside whoever is guarding the garage.' },
     },
     evidence: [
       { id: 'phone', x: 24, y: 7.4, t: 'phone', name: 'Prepaid phone, call still open', log: 'The 911 call is still running: 41 minutes, 12 seconds. Battery at 3%.' },
@@ -124,16 +138,17 @@
       { id: 'ids', x: 19, y: 4.4, t: 'ids', name: 'Rubber-banded passports', log: 'Nine passports in the desk. You are looking for three people.' },
       { id: 'pills', x: 22.8, y: 16.3, t: 'pills', name: 'Pill dies and blue tablets', log: 'Dies stamped M 30. Field test positive for fentanyl. No masks anywhere near the press.' },
     ],
+    // One crew, mixed backgrounds. What marks them is the red they wear, the ink and what is in their hands.
     suspects: [
-      { id: 'ray', name: 'Raymond Voss', age: 38, gun: 'mossberg', morale: 0.85, react: 0.42, look: { hair: '#4a3626', skin: '#c79a7c', top: '#5b3b34', style: 'flannel' },
+      { id: 'ray', name: 'Raymond Voss', age: 38, gun: 'mossberg', morale: 0.85, react: 0.42, look: { hair: '#4a3626', skin: '#c79a7c', top: '#30333b', style: 'puffer', hat: 'cap', back: true, hatC: '#7d1f1f', beard: '#4a3626', wear: 'chain' },
         at: [{ x: 17.6, y: 13.6, a: Math.PI }, { x: 14.6, y: 12.6, a: Math.PI }, { x: 18.4, y: 9.1, a: Math.PI }], patrol: true },
-      { id: 'danny', name: 'Daniel Voss', age: 24, gun: 'glock', morale: 0.22, react: 0.75, look: { hair: '#6a4a2c', skin: '#d0a385', top: '#3c4a44', style: 'tee' },
+      { id: 'danny', name: 'Daniel Voss', age: 24, gun: 'glock', morale: 0.22, react: 0.75, look: { hair: '#6a4a2c', skin: '#d0a385', top: '#3c4a44', style: 'tee', ink: true },
         at: [{ x: 15.6, y: 4.6, a: 1.6 }, { x: 18.2, y: 5.4, a: 0 }], stay: true },
-      { id: 'cole', name: 'Marcus Cole', age: 41, gun: 'akm', morale: 0.7, react: 0.36, armor: true, look: { hair: '#1d1a18', skin: '#a87b60', top: '#33353a', style: 'vest' },
+      { id: 'cole', name: 'Marcus Cole', age: 41, gun: 'draco', morale: 0.7, react: 0.36, armor: true, look: { hair: '#1d1a18', skin: '#7a5039', top: '#8a8c8e', style: 'vest', hat: 'bandana', hatC: '#8a2222', beard: '#1d1a18', ink: true },
         at: [{ x: 24.4, y: 12.2, a: Math.PI }, { x: 21.4, y: 14.8, a: -1.2 }, { x: 24.8, y: 9.1, a: Math.PI }], patrol: true },
-      { id: 'pike', name: 'Terrence Pike', age: 29, gun: 'glock', morale: 0.45, react: 0.5, look: { hair: '#23201e', skin: '#8a5f47', top: '#6b6c70', style: 'hoodie' },
+      { id: 'pineda', name: 'Luis Pineda', age: 29, gun: 'glockx', morale: 0.45, react: 0.5, look: { hair: '#1f1a17', skin: '#b07e5c', top: '#6b6c70', style: 'hoodie', hat: 'cap', hatC: '#7d1f1f', wear: 'chain' },
         at: [{ x: 9.4, y: 14.4, a: -1.4 }, { x: 5.8, y: 11.4, a: 0.6 }], stay: true },
-      { id: 'webb', name: 'Lyle Webb', age: 33, gun: 'revolver', morale: 0.5, react: 0.45, look: { hair: '#7b6a50', skin: '#d8ad92', top: '#2f3b4e', style: 'tank' },
+      { id: 'salas', name: 'Ruben Salas', age: 33, gun: 'revolver', morale: 0.5, react: 0.45, look: { hair: '#17130f', skin: '#a87452', top: '#d5d2c8', style: 'tank', hat: 'bandana', hatC: '#8a2222', ink: true },
         at: [{ x: 12, y: 7, a: 1.6 }, { x: 9, y: 3.9, a: 2.6 }, { x: 26, y: 5.6, a: 2.4 }], hide: true },
     ],
     civilians: [
@@ -161,15 +176,6 @@
       ],
     },
   };
-
-  SW.CHAPTERS = [
-    { id: 'swat', name: 'City SWAT', who: 'Sgt. Elias Marrow, Metro SWAT, 1 Element', when: 'Port Harlan, present day',
-      text: 'Nineteen years on the job. The calls all start in ordinary houses, on ordinary streets, and somebody next door always heard something.', missions: ['open-line'], ready: true },
-    { id: 'afghan', name: 'Night Raid', who: 'SFC Dana Reyes, Special Forces ODA', when: 'Helmand Province, 2011',
-      text: 'Compound clearances under night vision with an Afghan partner force. Bad intelligence costs the same as good.', missions: [], ready: false },
-    { id: 'narco', name: 'The Supplier', who: 'Det. Owen Pryce, multi-agency task force', when: 'Port Harlan and the border, present day',
-      text: 'Follow the money from Alder Court to a narco house, then to the ring of men who buy and sell children. The job is to get them out.', missions: [], ready: false },
-  ];
 
   /* After the mission: choices that depend on what happened, saved for later missions. */
   SW.MISSIONS['open-line'].decisions = (r) => {
@@ -200,7 +206,7 @@
         { id: 'charge', label: 'Charge him with everything', result: 'He stops talking. He will be sixty-one when he gets out. When you reach the second address nine days later, it has been bleached and the carpet is gone.' },
       ],
     });
-    if (r.workersSaved > 0) out.push({
+    if (r.saved > 0) out.push({
       id: 'visa', title: 'The people in the locked room',
       text: 'They have no papers. If you certify that they are victims helping an investigation, they can apply to stay, and the defense will tell a jury you bought their testimony. If you do not, immigration has them on Monday.',
       options: [

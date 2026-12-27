@@ -3,9 +3,9 @@
 (function (root) {
   const SW = root.SW;
   const C = 0.25; // metres per cell
-  const EMPTY = 0, BRICK = 1, DRYWALL = 2, LOW = 3, TALL = 4, GLASS = 5, DOOR = 6;
+  const EMPTY = 0, BRICK = 1, DRYWALL = 2, LOW = 3, TALL = 4, GLASS = 5, DOOR = 6, VOID = 7; // VOID: outside the playable area
   SW.CELL = C;
-  SW.MAT = { EMPTY, BRICK, DRYWALL, LOW, TALL, GLASS, DOOR };
+  SW.MAT = { EMPTY, BRICK, DRYWALL, LOW, TALL, GLASS, DOOR, VOID };
 
   SW.World = class {
     constructor(def) {
@@ -16,7 +16,7 @@
       this.doorAt = new Int16Array(this.w * this.h).fill(-1);
       this.hit = { cell: -1, mat: 0, nx: 0, ny: 0 };
       this.rooms = def.rooms;
-      for (const [x1, y1, x2, y2, m] of def.walls) this.fill(x1, y1, x2 + C, y2 + C, m === 'brick' ? BRICK : DRYWALL);
+      for (const [x1, y1, x2, y2, m] of def.walls) this.fill(x1, y1, x2 + C, y2 + C, m ? BRICK : DRYWALL);
       for (const o of def.openings || []) this.span(o, EMPTY);
       this.windows = (def.windows || []).map((o) => { this.span(o, GLASS); return Object.assign({ broken: false }, o); });
       this.doors = def.doors.map((o, i) => {
@@ -33,6 +33,12 @@
         if (p.solid) this.fill(p.x, p.y, p.x + p.w, p.y + p.h, p.solid === 'tall' ? TALL : LOW, true);
         return Object.assign({}, p);
       });
+      // Everything outside def.area is out of bounds: it stops people, bullets and sight, and is drawn black.
+      this.voidOpen = false;
+      if (def.area) for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
+        const px = (x + 0.5) * C, py = (y + 0.5) * C;
+        if (!def.area.some((r) => px >= r[0] && py >= r[1] && px < r[0] + r[2] && py < r[1] + r[3])) this.g[y * this.w + x] = VOID;
+      }
       // Cells a body can stand in with shoulder clearance. Doors are checked live.
       this.nav = new Uint8Array(this.w * this.h);
       for (let y = 1; y < this.h - 1; y++) for (let x = 1; x < this.w - 1; x++) {
@@ -77,7 +83,7 @@
     }
     blocksSight(c) {
       const m = this.g[c];
-      return m === BRICK || m === DRYWALL || m === TALL || (m === DOOR && this.doorBlocks(c, false));
+      return m === BRICK || m === DRYWALL || m === TALL || (m === VOID && !this.voidOpen) || (m === DOOR && this.doorBlocks(c, false));
     }
     blocksMove(c) {
       const m = this.g[c];

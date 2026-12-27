@@ -51,13 +51,13 @@
     toScreen(x, y) { return { x: ((x - this.cam.x) * this.z + this.W / 2) / this.k, y: ((y - this.cam.y) * this.z + this.H / 2) / this.k }; }
     outline() {
       const w = this.sim.world, c = SW.canvas(this.def.w * LP, this.def.h * LP), g = c.getContext('2d');
-      for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const m = w.g[y * w.w + x]; if (!m) continue; g.fillStyle = m === 1 || m === 2 ? '#a9aca4' : m === 5 ? '#6f828c' : m === 6 ? 'transparent' : 'rgba(150,150,140,.26)'; g.fillRect(x * 4, y * 4, 4, 4); }
+      for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const m = w.g[y * w.w + x]; if (!m || m === 7) continue; g.fillStyle = m === 1 || m === 2 ? '#a9aca4' : m === 5 ? '#6f828c' : m === 6 ? 'transparent' : 'rgba(150,150,140,.26)'; g.fillRect(x * 4, y * 4, 4, 4); }
       return c;
     }
     relight() {
       const g = this.base.getContext('2d'), w = this.sim.world;
-      g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgb(33,37,48)'; g.fillRect(0, 0, this.base.width, this.base.height);
-      g.fillStyle = 'rgb(17,18,22)'; for (const r of this.def.rooms) g.fillRect((r.x - 0.25) * LP, (r.y - 0.25) * LP, (r.w + 0.5) * LP, (r.h + 0.5) * LP);
+      g.globalCompositeOperation = 'source-over'; g.fillStyle = `rgb(${this.def.sky || [33, 37, 48]})`; g.fillRect(0, 0, this.base.width, this.base.height);
+      for (const r of this.def.rooms) { if (r.open) continue; g.fillStyle = 'rgb(17,18,22)'; g.fillRect((r.x - 0.25) * LP, (r.y - 0.25) * LP, (r.w + 0.5) * LP, (r.h + 0.5) * LP); }
       g.globalCompositeOperation = 'lighter'; this.live = [];
       for (const l of this.sim.lights) {
         if (!this.sim.lit(l)) continue;
@@ -87,7 +87,7 @@
         case 'fall': this.pools.push({ x: e.x + Math.cos(e.a) * 0.15, y: e.y + Math.sin(e.a) * 0.15, r: 0.05, max: R(0.42, 0.72), seed: R(0, 9), t: 0 }); break;
         case 'smash': { const g = this.mg; for (let i = 0; i < 26; i++) { g.save(); g.translate((e.x + R(-0.5, 0.5) + e.nx * R(0, 1.2)) * PX, (e.y + R(-0.5, 0.5) + e.ny * R(0, 1.2)) * PX); g.rotate(R(0, 6)); g.fillStyle = SW.shade('#8a6a48', R(0.6, 1.2)); g.fillRect(-R(3, 12), -1, R(5, 20), R(1.5, 3)); g.restore(); } for (let i = 0; i < 9; i++) this.puff(e.x, e.y, R(0.2, 0.5), '150,140,125', 0.28, e.nx * R(0, 2) + R(-0.6, 0.6), e.ny * R(0, 2) + R(-0.6, 0.6), 1.6); this.doorVer = (this.doorVer || 0) + 1; this.relight(); break; }
         case 'kick': this.shake = Math.max(this.shake, near(e.x, e.y) * 0.55); break;
-        case 'boom': this.fx.push({ k: 'glow', x: e.x, y: e.y, r: 13, t: 0.16, T: 0.16, a: 1.6, c: '255,215,160' }); this.shake = 1.6; for (let i = 0; i < 26; i++) this.puff(e.x, e.y, R(0.3, 0.9), '120,115,108', 0.5, R(-2.5, 2.5), R(-2.5, 2.5), 3.4); this.scorch(e.x, e.y, 1); break;
+        case 'boom': this.fx.push({ k: 'glow', x: e.x, y: e.y, r: 13, t: 0.16, T: 0.16, a: 1.6, c: '255,215,160' }); this.shake = 1.6; for (let i = 0; i < 26; i++) this.puff(e.x, e.y, R(0.3, 0.9), '120,115,108', 0.5, R(-2.5, 2.5), R(-2.5, 2.5), 3.4); this.scorch(e.x, e.y, 1, 1.9); break;
         case 'flash': this.fx.push({ k: 'glow', x: e.x, y: e.y, r: 15, t: 0.13, T: 0.13, a: e.sting ? 0.8 : 2, c: '255,250,240' }); this.shake = Math.max(this.shake, near(e.x, e.y)); for (let i = 0; i < 14; i++) this.puff(e.x, e.y, R(0.3, 0.7), '175,175,175', 0.35, R(-1.6, 1.6), R(-1.6, 1.6), 3); this.scorch(e.x, e.y, 0.4); break;
         case 'stunned': this.white = Math.max(this.white, e.k * 1.2); break;
         case 'glass': { const g = this.mg; for (let i = 0; i < 34; i++) { g.fillStyle = `rgba(205,225,230,${R(0.25, 0.8)})`; const a = R(0, 6), r = R(0, 0.9); g.fillRect((e.x + Math.cos(a) * r) * PX, (e.y + 0.12 + Math.sin(a) * r * 0.6) * PX, R(1, 4), R(1, 4)); } break; }
@@ -98,7 +98,7 @@
       }
     }
     puff(x, y, r, c, a, vx, vy, t) { if (this.parts.length < 140) this.parts.push({ k: 'puff', x, y, r, c, a, vx, vy, t, T: t }); }
-    scorch(x, y, a) { const g = this.mg, r = 50, q = g.createRadialGradient(x * PX, y * PX, 0, x * PX, y * PX, r); q.addColorStop(0, `rgba(10,9,8,${a * 0.8})`); q.addColorStop(1, 'rgba(10,9,8,0)'); g.fillStyle = q; g.fillRect(x * PX - r, y * PX - r, r * 2, r * 2); }
+    scorch(x, y, a, m) { const g = this.mg, r = (m || 0.78) * PX, q = g.createRadialGradient(x * PX, y * PX, 0, x * PX, y * PX, r); q.addColorStop(0, `rgba(10,9,8,${a * 0.8})`); q.addColorStop(1, 'rgba(10,9,8,0)'); g.fillStyle = q; g.fillRect(x * PX - r, y * PX - r, r * 2, r * 2); }
     drop(x, y, r) { if (!SW.save.settings.blood) return; const g = this.mg; g.fillStyle = `rgba(${72 + Math.random() * 30},6,6,.85)`; g.beginPath(); g.ellipse(x * PX, y * PX, r * PX, r * PX * (0.6 + Math.random() * 0.4), Math.random() * 3, 0, TAU); g.fill(); }
     spatter(x, y, a, k) {
       if (!SW.save.settings.blood) return;
@@ -108,8 +108,8 @@
       for (let i = 0; i < 7 * k; i++) this.parts.push({ k: 'mist', x, y, vx: Math.cos(a) * (1 + Math.random() * 3) + (Math.random() - 0.5), vy: Math.sin(a) * (1 + Math.random() * 3) + (Math.random() - 0.5), t: 0.22, T: 0.22, r: 0.02 + Math.random() * 0.05 });
     }
     impact(e) {
-      const g = this.mg, X = e.x * PX, Y = e.y * PX, dust = { 1: '165,130,115', 2: '205,200,190', 6: '150,115,80' }[e.mat] || '140,125,105';
-      if (e.mat === 5) return;
+      const g = this.mg, X = e.x * PX, Y = e.y * PX, dust = { 1: this.def.wall === 'mud' ? '176,148,110' : '165,130,115', 2: '205,200,190', 6: '150,115,80' }[e.mat] || '140,125,105';
+      if (e.mat === 5 || e.mat === 7) return;
       g.fillStyle = 'rgba(0,0,0,.85)'; g.beginPath(); g.arc(X - e.nx * 3, Y - e.ny * 3, 2.1, 0, TAU); g.fill(); g.strokeStyle = `rgba(${dust},.6)`; g.lineWidth = 1.2; g.beginPath(); g.arc(X - e.nx * 3, Y - e.ny * 3, 3.6, 0, TAU); g.stroke();
       for (let i = 0; i < 7; i++) { g.fillStyle = `rgba(${dust},.7)`; g.fillRect(X + (e.nx * Math.random() * 20 + (Math.random() - 0.5) * 18), Y + (e.ny * Math.random() * 20 + (Math.random() - 0.5) * 18), 1.6, 1.6); }
       for (let i = 0; i < 4; i++) this.puff(e.x, e.y, 0.06 + Math.random() * 0.1, dust, 0.42, e.nx * (0.5 + Math.random() * 1.6) + (Math.random() - 0.5), e.ny * (0.5 + Math.random() * 1.6) + (Math.random() - 0.5), 0.7);
@@ -151,6 +151,7 @@
         const L = q.l; let a = 1, s = q.s.a;
         if (L.flicker === 'tv') a = 0.62 + 0.25 * Math.sin(this.t * 3.1) * Math.sin(this.t * 1.7) + ((Math.floor(this.t * 2.3) * 7919) % 5) * 0.06;
         else if (L.flicker === 'bad') { const n = Math.sin(this.t * 1.3) + Math.sin(this.t * 3.7); a = n > 1.55 ? 0.2 + Math.random() * 0.6 : 0.95; }
+        else if (L.flicker === 'fire') a = 0.78 + 0.12 * Math.sin(this.t * 9.1 + L.x) * Math.sin(this.t * 5.3) + 0.06 * Math.sin(this.t * 17);
         else { const c = (this.t * 1.7) % 1, on = c < 0.5; s = on ? q.s.a : q.s.b; const u = (c % 0.5) * 2; a = Math.max(0, Math.sin(u * Math.PI)) * 0.95; }
         l.globalAlpha = a; l.drawImage(s, L.x - L.r, L.y - L.r, L.r * 2, L.r * 2);
       }
@@ -171,8 +172,10 @@
       for (const q of polys) { const G = m.createRadialGradient(q.x, q.y, 0, q.x, q.y, q.r); G.addColorStop(0, '#000'); G.addColorStop(q.soft, '#000'); G.addColorStop(1, 'rgba(0,0,0,0)'); m.fillStyle = G; SW.tracePoly(m, q.pts, 1, 0, 0); m.fill(); }
       g.globalCompositeOperation = 'destination-in'; g.drawImage(this.mask, 0, 0, W, H);
 
-      /* static, then everything on top of it */
+      /* static, then everything on top of it. Ground you can never reach stays plain black. */
       const o = this.g; o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = 'source-over'; o.globalAlpha = 1;
+      o.fillStyle = '#000'; o.fillRect(0, 0, W, H); o.save();
+      if (this.def.area) { o.beginPath(); for (const r of this.def.area) o.rect((r[0] - ox) * z, (r[1] - oy) * z, r[2] * z, r[3] * z); o.clip(); }
       this.stT -= dt; if (this.stT <= 0) { this.stT = 1 / 14; this.stI = (this.stI + 1 + Math.floor(Math.random() * 3)) % 4; this.stO = [Math.floor(Math.random() * 256), Math.floor(Math.random() * 256)]; }
       const gs = Math.max(1.5, 1.9 * this.k); this.noise(o, gs, 0, 0, W, H);
       const by = ((this.t * 0.16) % 1.3) * H - H * 0.15, band = o.createLinearGradient(0, by - H * 0.1, 0, by + H * 0.1); band.addColorStop(0, 'rgba(150,165,170,0)'); band.addColorStop(0.5, 'rgba(150,165,170,.07)'); band.addColorStop(1, 'rgba(150,165,170,0)'); o.fillStyle = band; o.fillRect(0, by - H * 0.1, W, H * 0.2);
@@ -180,7 +183,7 @@
       o.globalCompositeOperation = 'color-dodge';
       this.pings = this.pings.filter((q) => (q.t -= dt) > 0);
       for (const q of this.pings) { const u = 1 - q.t / q.T, r = q.r * (0.4 + u * 0.9), a = (1 - u) * 0.72, G = o.createRadialGradient(q.x, q.y, r * 0.25, q.x, q.y, r); G.addColorStop(0, `rgba(170,175,170,${a * 0.6})`); G.addColorStop(0.75, `rgba(200,205,200,${a})`); G.addColorStop(1, 'rgba(0,0,0,0)'); o.fillStyle = G; o.fillRect(q.x - r, q.y - r, r * 2, r * 2); }
-      o.globalCompositeOperation = 'source-over'; o.setTransform(1, 0, 0, 1, 0, 0); o.drawImage(this.view, 0, 0);
+      o.globalCompositeOperation = 'source-over'; o.setTransform(1, 0, 0, 1, 0, 0); o.drawImage(this.view, 0, 0); o.restore();
       if (!this.o.bare) this.marks(o, ox, oy);
       o.setTransform(1, 0, 0, 1, 0, 0); o.fillStyle = this.vig; o.fillRect(0, 0, W, H);
       this.hurt = Math.max(0, this.hurt - dt * 0.8); const low = p.hp < 100 ? (1 - Math.max(0, p.hp) / 100) * 0.35 : 0, red = this.hurt * 0.5 + low * (0.75 + 0.25 * Math.sin(this.t * 5));
@@ -224,9 +227,17 @@
         g.save(); g.translate(v.x, v.y); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 4;
         if (v.t === 'phone') { g.rotate(0.5); g.fillStyle = '#16181a'; g.fillRect(-0.05, -0.09, 0.1, 0.18); g.fillStyle = '#a8cbe8'; g.fillRect(-0.04, -0.07, 0.08, 0.12); }
         else if (v.t === 'ledger') { g.rotate(-0.25); g.fillStyle = '#d6d0bd'; g.fillRect(-0.16, -0.12, 0.32, 0.24); g.shadowBlur = 0; g.fillStyle = '#555'; g.fillRect(-0.005, -0.12, 0.01, 0.24); for (let i = 0; i < 6; i++) { g.fillRect(-0.14, -0.09 + i * 0.032, 0.11, 0.006); g.fillRect(0.03, -0.09 + i * 0.032, 0.09, 0.006); } }
+        else if (v.t === 'letters') { for (let i = 0; i < 3; i++) { g.rotate(0.22); g.fillStyle = '#d8d0b8'; g.fillRect(-0.09, -0.12, 0.18, 0.24); g.shadowBlur = 0; g.fillStyle = 'rgba(30,30,50,.6)'; for (let l = 0; l < 6; l++) g.fillRect(-0.06, -0.09 + l * 0.03, 0.1 + ((l * 7) % 4) / 100, 0.007); } g.fillStyle = '#3b3f8a'; g.beginPath(); g.arc(0.03, 0.08, 0.02, 0, TAU); g.fill(); }
+        else if (v.t === 'radio') { g.rotate(-0.4); g.fillStyle = '#1c1e20'; g.fillRect(-0.045, -0.08, 0.09, 0.19); g.fillRect(-0.035, -0.23, 0.02, 0.16); g.fillStyle = '#d98c3a'; g.fillRect(-0.03, -0.05, 0.06, 0.035); }
+        else if (v.t === 'vestparts') { for (let i = 0; i < 4; i++) { g.fillStyle = '#b3a27c'; g.fillRect(-0.2 + i * 0.1, -0.06, 0.08, 0.14); g.fillStyle = '#8f2f25'; g.fillRect(-0.2 + i * 0.1, 0, 0.08, 0.016); } g.strokeStyle = '#b8322a'; g.lineWidth = 0.01; g.beginPath(); g.moveTo(-0.2, -0.08); g.bezierCurveTo(-0.05, -0.2, 0.1, 0.05, 0.22, -0.12); g.stroke(); }
         else if (v.t === 'ids') { for (let i = 0; i < 4; i++) { g.rotate(0.12); g.fillStyle = ['#5b1f24', '#23402f', '#1f2f52', '#5b1f24'][i]; g.fillRect(-0.06, -0.085, 0.12, 0.17); } g.fillStyle = '#b98d5a'; g.fillRect(-0.07, -0.01, 0.14, 0.014); }
         else { g.fillStyle = 'rgba(215,225,230,.5)'; g.fillRect(-0.13, -0.09, 0.26, 0.18); g.fillStyle = '#6f9bd0'; for (let i = 0; i < 40; i++) g.fillRect(-0.11 + ((i * 37) % 22) / 100, -0.07 + ((i * 53) % 14) / 100, 0.016, 0.016); }
         g.restore();
+      }
+      for (const q of sim.traps) if (!q.off) { // disturbed dirt, a jug, and a wire
+        g.save(); g.translate(q.x, q.y); g.rotate(q.a || 0); const d = g.createRadialGradient(0, 0, 0.05, 0, 0, 0.36); d.addColorStop(0, 'rgba(48,34,20,.75)'); d.addColorStop(1, 'rgba(48,34,20,0)'); g.fillStyle = d; g.fillRect(-0.4, -0.4, 0.8, 0.8);
+        g.fillStyle = '#c9a53a'; g.beginPath(); g.roundRect(-0.13, 0.05, 0.2, 0.15, 0.03); g.fill(); g.fillStyle = 'rgba(70,50,20,.6)'; g.fillRect(-0.13, 0.12, 0.2, 0.08); g.fillStyle = '#6d5a3c'; g.fillRect(-0.24, -0.1, 0.48, 0.05); g.strokeStyle = '#b9b2a0'; g.lineWidth = 0.011; g.beginPath(); g.moveTo(-0.2, -0.07); g.quadraticCurveTo(-0.22, 0.06, -0.1, 0.1); g.stroke();
+        if (q.known) { g.strokeStyle = 'rgba(226,70,50,.9)'; g.lineWidth = 0.02; g.beginPath(); g.arc(0, 0, 0.38 + Math.sin(this.t * 5) * 0.02, 0, TAU); g.stroke(); } g.restore();
       }
       for (const n of sim.nades) { g.save(); g.translate(n.x, n.y); g.rotate(n.spin); g.fillStyle = n.sting ? '#1c1d1f' : '#8d9396'; g.beginPath(); g.roundRect(-0.07, -0.03, 0.14, 0.06, 0.015); g.fill(); g.fillStyle = '#c9b54a'; g.fillRect(-0.02, -0.03, 0.02, 0.06); g.restore(); }
       for (const c of sim.charges) { g.save(); g.translate(c.d.cx - c.d.nx * 0.16, c.d.cy - c.d.ny * 0.16); g.fillStyle = '#4d5a3c'; g.fillRect(-0.09, -0.09, 0.18, 0.18); g.fillStyle = Math.sin(this.t * 12) > 0 ? '#e33' : '#511'; g.fillRect(-0.02, -0.02, 0.04, 0.04); g.restore(); }
@@ -248,18 +259,19 @@
       if (flat) { g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 0.015; g.strokeRect(x + 0.1, y + 0.1, w * 0.36, h - 0.2); g.strokeRect(x + w * 0.54, y + 0.1, w * 0.36, h - 0.2); }
       else { g.fillStyle = '#c9b27a'; g.fillRect(x + w - 0.12, y - 0.025, 0.05, h + 0.05); if (d.padlock) { g.fillStyle = '#a5a8aa'; g.fillRect(x + w - 0.24, y - 0.05, 0.09, h + 0.1); } }
     }
-    look(e) { const p = this.sim.player; if (e.type === 'player' || e.type === 'mate') return SW.opLook(e.uniform, e.type === 'mate' || e.nvgOk, !!p.nvg, e.type === 'mate' ? '#6f8f9a' : ''); return SW.civLook(e); }
+    look(e) { const p = this.sim.player; if (e.type === 'player' || e.type === 'mate') return SW.opLook(e.uniform, e.type === 'mate' || e.nvgOk, !!p.nvg, e.type === 'mate' ? '#6f8f9a' : '', this.def.chapter === 'afghan'); return SW.civLook(e); }
     body(g, e) {
       const s = SW.person(this.look(e), 'dead'); g.save(); g.translate(e.x, e.y); g.rotate((e.fallA || 0) + (e.fallS > 0.5 ? 0.35 : Math.PI - 0.3)); if (e.fallS * 4 % 1 > 0.5) g.scale(1, -1); g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 8 * this.k; g.drawImage(s, -s.mw / 2, -s.mh / 2, s.mw, s.mh); g.restore();
     }
     person(g, e) {
       const k = this.look(e); let pose = 'aim', gun = 'pistol', go = {};
       if (e.type === 'player') { const w = this.sim.weapon(); gun = w.family; go = { len: w.barrel > 12 ? 0.6 : 0.5, optic: w.mods.optic, supp: w.suppressed, light: !!w.light, c: SW.ATTACH.finish.options[w.mods.finish || 'black'].c[0] }; if (e.low || e.swapT > 0 || e.reloadT > 0 || (e.useT > 0) || e.toolT > 0 || e.bandT > 0) pose = 'low'; }
-      else if (e.type === 'mate') { gun = e.weapon.family; go = { len: 0.5, optic: 't2', light: true, supp: false }; if (e.cuffing || (e.speed > 2.6 && e.react <= 0)) pose = 'low'; }
+      else if (e.type === 'mate') { gun = e.weapon.family; go = { len: 0.5, optic: 't2', light: true, supp: e.weapon.suppressed }; if (e.cuffing || (e.speed > 2.6 && e.react <= 0)) pose = 'low'; }
       else if (e.state === 'surrender' || e.state === 'comply') pose = 'hands';
       else if (e.state === 'cuffed') pose = 'cuffed';
       else if (e.stunT > 0 || e.state === 'cower') pose = 'cower';
       else if (e.type === 'civ') { pose = 'stand'; gun = e.holds || e.bolts ? 'phone' : ''; }
+      else if (e.gun === 'vest') { [gun, go] = SW.THREAT_ART.vest; pose = 'low'; }
       else { [gun, go] = SW.THREAT_ART[e.gun]; pose = e.state === 'idle' ? 'low' : 'aim'; }
       g.save(); g.translate(e.x, e.y);
       const q = g.createRadialGradient(0.05, 0.08, 0.05, 0.05, 0.08, 0.42); q.addColorStop(0, 'rgba(0,0,0,.72)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(-0.5, -0.5, 1, 1);
