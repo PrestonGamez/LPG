@@ -13,7 +13,7 @@
     rescue: ['ines', 'tomas', 'minh'],
     load: ['En route. Lights off two blocks out.', 'Patrol has the street closed. Neighbors are awake and watching.', 'Dispatch still has the line open. She has not spoken since 02:44.'],
     voice: {
-      me: 'Marrow', unit: 'Unit 1-1', radio: 'TOC', foe: 'suspect', team: ['Okafor', 'Lindqvist', 'Bautista'], guns: ['mk18', 'mp5', 'mk18'],
+      me: 'Marrow', unit: 'Unit 1-1', radio: 'TOC', foe: 'suspect', own: 'Officer', team: ['Okafor', 'Lindqvist', 'Bautista'], guns: ['mk18', 'mp5', 'mk18'],
       open: 'Marrow, line is still open. Entry is yours when you are ready.',
       secure: 'All subjects accounted for. Collect what you can, then hold Enter to hand over the scene.',
       warn: 'Marrow, I have shots fired and no threat called. Confirm your target.',
@@ -152,8 +152,8 @@
         at: [{ x: 12, y: 7, a: 1.6 }, { x: 9, y: 3.9, a: 2.6 }, { x: 26, y: 5.6, a: 2.4 }], hide: true },
     ],
     civilians: [
-      { id: 'lorraine', name: 'Lorraine Voss', age: 71, look: { hair: '#c9c6c0', skin: '#dcb8a2', top: '#8a7f96', style: 'gown' }, at: [{ x: 7.2, y: 6.6, a: 0 }], frail: true },
-      { id: 'ines', name: 'Inés Robledo', age: 34, look: { hair: '#1c1512', skin: '#b98562', top: '#7b5b4a', style: 'tee' }, at: [{ x: 24.6, y: 6.6, a: 1.6 }, { x: 23, y: 6.2, a: 1.4 }], holds: 'phone' },
+      { id: 'lorraine', name: 'Lorraine Voss', age: 71, pitch: 172, look: { hair: '#c9c6c0', skin: '#dcb8a2', top: '#8a7f96', style: 'gown' }, at: [{ x: 7.2, y: 6.6, a: 0 }], frail: true },
+      { id: 'ines', name: 'Inés Robledo', age: 34, pitch: 208, look: { hair: '#1c1512', skin: '#b98562', top: '#7b5b4a', style: 'tee' }, at: [{ x: 24.6, y: 6.6, a: 1.6 }, { x: 23, y: 6.2, a: 1.4 }], holds: 'phone' },
       { id: 'tomas', name: 'Tomás Robledo', age: 36, look: { hair: '#17120f', skin: '#a87452', top: '#4d5a4a', style: 'tee' }, at: [{ x: 21.4, y: 6.6, a: 1.2 }] },
       { id: 'minh', name: 'Minh Tran', age: 45, look: { hair: '#141210', skin: '#c79f7a', top: '#c4c2ba', style: 'tee' }, at: [{ x: 22.8, y: 14.6, a: -1.6 }, { x: 22, y: 7, a: 0 }], bolts: true },
     ],

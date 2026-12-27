@@ -92,6 +92,7 @@
         case 'stunned': this.white = Math.max(this.white, e.k * 1.2); break;
         case 'glass': { const g = this.mg; for (let i = 0; i < 34; i++) { g.fillStyle = `rgba(205,225,230,${R(0.25, 0.8)})`; const a = R(0, 6), r = R(0, 0.9); g.fillRect((e.x + Math.cos(a) * r) * PX, (e.y + 0.12 + Math.sin(a) * r * 0.6) * PX, R(1, 4), R(1, 4)); } break; }
         case 'lights': this.relight(); break;
+        case 'voice': this.pings.push({ x: e.x, y: e.y, r: 1.1, t: 1.1, T: 1.1 }); break;
         case 'noise': { // sound you cannot see shows up as a disturbance in the static
           if (!SW.save.settings.ripples || e.src === p.id) break; const src = this.sim.ents.find((q) => q.id === e.src); if (src && src.type === 'mate') break;
           const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < e.r * 1.5 && d < 18 && e.kind !== 'shout') this.pings.push({ x: e.x + R(-0.35, 0.35), y: e.y + R(-0.35, 0.35), r: e.kind === 'step' ? 0.75 : e.kind === 'shot' || e.kind === 'bang' ? 2.6 : 1.3, t: e.kind === 'step' ? 0.5 : 0.9, T: e.kind === 'step' ? 0.5 : 0.9 }); break; }
@@ -196,13 +197,14 @@
     sight() {
       const p = this.sim.player, w = this.sim.world, out = [];
       if (this.o.eye) { const e = this.o.eye; out.push({ x: e.x, y: e.y, r: e.r, soft: 0.6, pts: this.cone(e.x, e.y, e.a, e.half, e.r) }); return out; }
-      const wp = this.sim.weapon(), half = this.lerpFov(((p.ads ? wp.fov : 104) / 2) * (Math.PI / 180)), r = p.ads ? wp.range : 13.5;
-      out.push({ x: p.x, y: p.y, r, soft: 0.72, pts: this.cone(p.x, p.y, p.a, half, r) });
-      out.push({ x: p.x, y: p.y, r: 1.25, soft: 0.45, pts: SW.castPoly(w, p.x, p.y, 0, TAU, 1.25, 0.12, 0.16) });
+      if (this.o.front) { out.push({ x: p.x, y: p.y, r: 13.5, soft: 0.72, pts: this.cone(p.x, p.y, p.a, 0.91, 13.5) }, { x: p.x, y: p.y, r: 1.25, soft: 0.45, pts: SW.castPoly(w, p.x, p.y, 0, TAU, 1.25, 0.12, 0.16) }); return out; }
+      // You see in every direction. Only walls, closed doors and distance hide things. Aiming through an optic reaches further.
+      const wp = this.sim.weapon(), all = 13.5;
+      out.push({ x: p.x, y: p.y, r: all, soft: 0.72, pts: SW.castPoly(w, p.x, p.y, 0, TAU, all, 0.0085, 0.23) });
+      if (p.ads && wp.range > all) out.push({ x: p.x, y: p.y, r: wp.range, soft: 0.72, pts: this.cone(p.x, p.y, p.a, (wp.fov / 2) * (Math.PI / 180), wp.range) });
       if (p.mirror) out.push({ x: p.mirror.x, y: p.mirror.y, r: 8, soft: 0.6, pts: this.cone(p.mirror.x, p.mirror.y, p.mirror.a, 0.72, 8) });
       return out;
     }
-    lerpFov(v) { this.fov = this.fov === undefined ? v : lerp(this.fov, v, 0.16); return this.fov; }
     cone(x, y, a, half, r) { const c = SW.castPoly(this.sim.world, x, y, a - half, a + half, r, 0.0075, 0.23), q = new Float32Array(c.length + 2); q[0] = x; q[1] = y; q.set(c, 2); return q; }
     remember(polys) {
       const s = this.seen.getContext('2d'); s.fillStyle = '#000'; for (const q of polys) { SW.tracePoly(s, q.pts, LP, 0, 0); s.fill(); }

@@ -14,7 +14,7 @@
     constructor(mission, o) {
       this.m = mission;
       this.o = o;
-      this.rng = SW.rng(o.seed || 1);
+      this.rng = SW.rng(o.seed || 1); this.vrng = SW.rng((o.seed || 1) + 77); this.talkT = 1.5;
       this.world = new SW.World(mission);
       this.diff = DIFF[o.difficulty] || DIFF.standard;
       this.t = 0;
@@ -78,7 +78,16 @@
     }
     ev(t, o) { this.events.push(Object.assign({ t }, o)); }
     after(t, fn) { this.queue.push({ at: this.t + t, fn }); } // delayed action that respects pause
-    say(who, text, kind) { this.ev('say', { who, text, kind: kind || 'team' }); }
+    say(who, text, kind, at) { this.ev('say', { who, text, kind: kind || 'team', x: at && at.x, y: at && at.y, src: at && at.id }); }
+    /* People who think they are alone talk, mutter, cough and cry. It is how you place them through a wall. */
+    chatter(dt) {
+      this.talkT -= dt; if (this.talkT > 0) return;
+      this.talkT = this.vrng.range(2.2, 4.8);
+      const p = this.player, near = this.ents.filter((e) => this.alive(e) && e.stunT <= 0 && SW.dist(e, p) < 16 && ((e.type === 'suspect' && (e.state === 'idle' || (e.state === 'alert' && !e.hide))) || (e.type === 'civ' && ['idle', 'cower', 'comply'].includes(e.state))));
+      if (!near.length) return;
+      const e = this.vrng.pick(near), k = e.type === 'civ' && e.state !== 'idle' ? 'sob' : e.state === 'alert' ? 'whisper' : this.vrng.chance(0.16) ? 'cough' : 'talk';
+      this.ev('voice', { x: e.x, y: e.y, src: e.id, kind: k });
+    }
     alive(e) { return e.state !== 'dead' && e.state !== 'incap' && e.hp > 0; }
     controlled(e) { return !this.alive(e) || e.state === 'cuffed'; }
     weapon() { return this.player.weapons[this.player.wi]; }
@@ -105,6 +114,7 @@
         e.state = 'alert'; e.thinkT = this.rng.range(0.4, 1.1) * this.diff.react;
         e.plan = e.hide ? 'hold' : e.stay ? (this.rng.chance(0.7) ? 'hold' : 'investigate') : (this.rng.chance(0.55) ? 'investigate' : 'hold');
         if (this.rng.chance(0.4)) this.say(null, this.rng.pick(this.voice.heard), 'heard');
+        this.ev('ready', { x: e.x, y: e.y, src: e.id, gun: e.gun });
       }
       e.heard = { x: x + this.rng.range(-0.8, 0.8), y: y + this.rng.range(-0.8, 0.8) };
     }
@@ -134,7 +144,7 @@
         if (e !== this.player) { this.world.collide(e, R); const m = Math.hypot(e.x - ox, e.y - oy); e.speed = m / dt; this.feet(e, m); }
       }
       this.separate();
-      this.stepNades(dt);
+      this.stepNades(dt); this.chatter(dt);
       if (this.traps.length) this.stepTraps();
       // Is everyone accounted for?
       const open = this.ents.filter((e) => (e.type === 'suspect' || e.type === 'civ') && !this.controlled(e)).length;
@@ -293,7 +303,7 @@
     }
     report(e, who) {
       e.reported = true; this.stats.reported++;
-      this.say(who.name, e.type === 'mate' ? `Officer down, ${e.name}. Need a medic inside.` : `One ${e.type === 'suspect' ? this.voice.foe : 'civilian'} down.`);
+      this.say(who.name, e.type === 'mate' ? `${this.voice.own} down, ${e.name}. Need a medic inside.` : `One ${e.type === 'suspect' ? this.voice.foe : 'civilian'} down.`);
       this.say(this.voice.radio, e.state === 'incap' ? this.voice.wounded : 'Copy. Marked deceased at ' + this.clock() + '.', 'radio');
     }
     clock() {
@@ -413,7 +423,7 @@
     /* ---------- bullets ---------- */
     shoot(e, w, a, spread) {
       const n = w.pellets || 1, mx = e.x + Math.cos(a) * 0.42, my = e.y + Math.sin(a) * 0.42;
-      this.ev('shot', { x: mx, y: my, a, src: e.id, by: e.type, flash: w.flash === undefined ? 1 : w.flash, suppressed: !!w.suppressed, big: !!w.pellets || w.dmg > 45, long: w.long || w.family === 'ar' || w.family === 'shotgun' });
+      this.ev('shot', { x: mx, y: my, a, src: e.id, by: e.type, gun: w.id || e.gun, flash: w.flash === undefined ? 1 : w.flash, suppressed: !!w.suppressed, big: !!w.pellets || w.dmg > 45, long: w.long || w.family === 'ar' || w.family === 'shotgun' });
       this.noise(e.x, e.y, w.loud, 'shot', e);
       const struck = new Set();
       for (let k = 0; k < n; k++) { const g = (this.rng() + this.rng() + this.rng()) / 1.5 - 1; this.bullet(e, w, a + g * spread, struck); }
@@ -518,7 +528,7 @@
       if ((who.shoutT || 0) > this.t) return;
       who.shoutT = this.t + 1.3;
       this.say(who.name, this.rng.pick(this.voice.shouts), 'shout');
-      this.ev('shout', { x: who.x, y: who.y }); this.noise(who.x, who.y, 13, 'shout', who);
+      this.ev('shout', { x: who.x, y: who.y, src: who.id === this.player.id ? undefined : who.id }); this.noise(who.x, who.y, 13, 'shout', who);
       for (const e of this.ents) {
         if (!this.alive(e) || (e.type !== 'suspect' && e.type !== 'civ')) continue;
         const d = SW.dist(e, who); if (d > 9 || !this.world.los(e.x, e.y, who.x, who.y)) continue;
@@ -536,7 +546,7 @@
       e.state = 'surrender'; e.path = null; e.compT = 0;
       if (e.fake) { e.fakeT = this.rng.range(3, 6); }
       else this.dropGun(e);
-      this.say(null, this.rng.pick(this.voice.gaveUp), 'heard');
+      this.say(null, this.rng.pick(this.voice.gaveUp), 'heard'); this.ev('voice', { x: e.x, y: e.y, src: e.id, kind: 'plead' });
     }
 
     /* ---------- movement helpers ---------- */
@@ -651,7 +661,7 @@
     }
     /* A man in a vest does not need to aim. He needs to get close. */
     stepBomber(e, dt, see, sd, ls) {
-      if (!e.called) { e.called = true; e.aimT = 0.55; this.say(null, this.voice.bomber, 'heard'); this.ev('bomber', { x: e.x, y: e.y }); }
+      if (!e.called) { e.called = true; e.aimT = 0.55; this.say(null, this.voice.bomber, 'heard'); this.ev('bomber', { x: e.x, y: e.y, src: e.id }); this.ev('voice', { x: e.x, y: e.y, src: e.id, kind: 'pray' }); }
       e.aimT -= dt; if (e.aimT > 0) { e.a = turn(e.a, Math.atan2(ls.y - e.y, ls.x - e.x), dt * 8); return; }
       if (see && sd < 1.7) { this.detonate(e); return; }
       e.reT = (e.reT || 0) - dt; if (!e.path || e.reT <= 0) { e.reT = 0.35; if (!this.goTo(e, ls.x, ls.y)) e.reT = 1.5; }
@@ -815,7 +825,7 @@
         ['Civilians alive', `${saved} of ${civ.length}`, (saved / civ.length) * 30],
         ['Evidence bagged', `${this.evidence.filter((v) => v.got).length} of ${this.evidence.length}`, (this.evidence.filter((v) => v.got).length / this.evidence.length) * 15],
         ['Weapons secured', `${this.items.filter((v) => v.got).length} of ${this.items.length}`, this.items.length ? (this.items.filter((v) => v.got).length / this.items.length) * 5 : 5],
-        ['Officers down', String(S.mateDown + (this.player.hp <= 0 ? 1 : 0)), S.mateDown || this.player.hp <= 0 ? -8 * (S.mateDown + (this.player.hp <= 0 ? 1 : 0)) : 10],
+        [this.voice.own + 's down', String(S.mateDown + (this.player.hp <= 0 ? 1 : 0)), S.mateDown || this.player.hp <= 0 ? -8 * (S.mateDown + (this.player.hp <= 0 ? 1 : 0)) : 10],
         ['Unlawful force', String(unlawful.length), unlawful.length ? -20 * unlawful.length : 0],
       ];
       const score = Math.round(clamp(lines.reduce((a, l) => a + l[2], 0), 0, 100));

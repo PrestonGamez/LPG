@@ -4,13 +4,13 @@
   SW.MISSIONS['guest-house'] = {
     id: 'guest-house', chapter: 'afghan', title: 'The Guest House',
     place: 'Kala Shin, Helmand Province', time: '01:32', date: '19 AUG 2011',
-    w: 31, h: 24, year: 2011, ground: 'desert', wall: 'mud', sky: [50, 56, 72], ambience: 'night',
+    w: 31, h: 24, year: 2011, ground: 'desert', wall: 'mud', sky: [50, 56, 72], music: 'desert',
     area: [[3, 3, 24, 17], [9, 20, 21, 3.25], [27, 15.5, 3, 7.75]],
-    thump: { x: 9.4, y: 10, every: 0.24, sound: 'gen' },
+    thump: { x: 9.4, y: 10, every: 0.3, sound: 'gen' }, calls: { x: 23, y: 18, sound: 'goat' },
     rescue: ['farid'],
     load: ['Eleven minutes on foot from the landing zone. No lights.', 'Two dogs barking to the north. Then none.', 'Overwatch counts ten warm bodies. One of them has not moved since sundown.'],
     voice: {
-      me: 'Reyes', unit: 'Viper 21', radio: 'Overwatch', foe: 'fighter', team: ['Halvorsen', 'Quill', 'Karimi'], guns: ['mk18', 'm4a1', 'm4a1'], muzzle: 'nt4',
+      me: 'Reyes', unit: 'Viper 21', radio: 'Overwatch', foe: 'fighter', own: 'Soldier', team: ['Halvorsen', 'Quill', 'Karimi'], guns: ['mk18', 'm4a1', 'm4a1'], muzzle: 'nt4',
       open: 'Viper Two-One, you are clear to enter. Ten inside. We cannot tell you which ones.',
       secure: 'Compound is yours, Two-One. Collect what you can, then hold Enter to call the birds.',
       warn: 'Two-One, that one did not look armed from up here. Say again your target.',
@@ -104,7 +104,7 @@
     suspects: [
       { id: 'nasrullah', name: 'Haji Nasrullah', age: 47, gun: 'makarov', morale: 0.55, react: 0.5, look: { hair: '#2a241f', skin: '#a9795a', top: '#4b5046', style: 'kameez', coat: '#2a2b2e', hat: 'turban', hatC: '#1b1c1f', beard: '#4b4640' },
         at: [{ x: 14.2, y: 5, a: 1.6 }, { x: 9.4, y: 6.6, a: 1.4 }], stay: true },
-      { id: 'hamid', name: 'Hamid', age: 19, gun: 'vest', morale: 0.5, react: 0.8, look: { hair: '#1c1613', skin: '#b5835f', top: '#b9b09a', style: 'kameez', wear: 'bomb' },
+      { id: 'hamid', name: 'Hamid', age: 19, pitch: 138, gun: 'vest', morale: 0.5, react: 0.8, look: { hair: '#1c1613', skin: '#b5835f', top: '#b9b09a', style: 'kameez', wear: 'bomb' },
         at: [{ x: 12.2, y: 5.9, a: 0.4 }, { x: 4.6, y: 7.6, a: 0 }, { x: 5.2, y: 18.6, a: -1 }], stay: true },
       { id: 'gulagha', name: 'Gul Agha', age: 33, gun: 'pkm', morale: 0.85, react: 0.55, look: { hair: '#201a16', skin: '#9c6d4e', top: '#5c5646', style: 'kameez', wear: 'rig', hat: 'turban', hatC: '#3a3b34', beard: '#201a16' },
         at: [{ x: 8.5, y: 7.4, a: 1.57 }, { x: 5, y: 10.2, a: 0.7 }, { x: 16.6, y: 10, a: 2.4 }], stay: true },
@@ -117,7 +117,7 @@
     ],
     civilians: [
       { id: 'wali', name: 'Abdul Wali', age: 68, look: { hair: '#cfcac0', skin: '#a9795a', top: '#c9c2b0', style: 'kameez', hat: 'turban', hatC: '#d6d0c0', beard: '#dcd8cf', coat: '#57503f' }, at: [{ x: 20.4, y: 5.6, a: 1.4 }], frail: true },
-      { id: 'gul', name: 'Bibi Gul', age: 63, look: { hair: '#6a6460', skin: '#b5835f', top: '#4a5f6a', style: 'kameez', hat: 'chador', hatC: '#5f7d8c' }, at: [{ x: 24.6, y: 5.8, a: 2.6 }], frail: true },
+      { id: 'gul', name: 'Bibi Gul', age: 63, pitch: 178, look: { hair: '#6a6460', skin: '#b5835f', top: '#4a5f6a', style: 'kameez', hat: 'chador', hatC: '#5f7d8c' }, at: [{ x: 24.6, y: 5.8, a: 2.6 }], frail: true },
       { id: 'zmarai', name: 'Zmarai', age: 31, look: { hair: '#1c1713', skin: '#a9795a', top: '#6f7a68', style: 'kameez', coat: '#4a4438', beard: '#1c1713' }, at: [{ x: 22.4, y: 6.2, a: 1.6 }, { x: 22.6, y: 18.3, a: PI }], holds: 'phone', bolts: true },
       { id: 'farid', name: 'Farid Samimi', age: 27, look: { hair: '#17120f', skin: '#b5835f', top: '#6d6a62', style: 'tee', legs: '#54503f' }, at: [{ x: 24.4, y: 15.2, a: PI }] },
     ],

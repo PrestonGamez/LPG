@@ -81,3 +81,10 @@ test('a man in a vest runs at you and goes off, and a head shot stops him', () =
 test('a pressure plate hurts, and a cut one does not', () => {
   for (const off of [false, true]) { const s = make(house, { team: 0 }); s.ents = [s.player]; s.traps[0].off = off; s.player.x = s.traps[0].x; s.player.y = s.traps[0].y; run(s, 0.2); assert.equal(s.player.hp < 100, !off); }
 });
+test('people you cannot see keep making sounds you can place', () => {
+  for (const m of [line, house]) {
+    const s = make(m, { team: 0 }), heard = []; const ids = new Set(s.ents.map((e) => e.id));
+    for (let i = 0; i < 60 * 40; i++) { s.step(1 / 60, Object.assign(SW.idleInput(), { ax: s.player.x, ay: 0 })); heard.push(...s.events.filter((e) => e.t === 'voice')); s.events.length = 0; }
+    assert.ok(heard.length >= 5, String(heard.length)); for (const e of heard) assert.ok(ids.has(e.src) && isFinite(e.x) && isFinite(e.y));
+  }
+});

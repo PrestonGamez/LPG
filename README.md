@@ -1,10 +1,10 @@
 # SWATMAN
 
-A bird's eye view room-clearing game for the browser. Anything your gun is not pointed at is radio static.
+A bird's eye view room-clearing game for the browser. You see all the way around yourself. Rooms you cannot see into are radio static, and ground you can never reach is plain black.
 
 **Play:** open `index.html` in Chrome, Edge, Firefox or Safari. There is nothing to install and it works offline.
 
-This is the first playable mission, "Open Line", from the City SWAT chapter. Night Raid (Afghanistan) and The Supplier (narco house, then the trafficking ring) are listed in the chapter menu but not built yet.
+Two missions are playable: "Open Line" (City SWAT) and "The Guest House" (Night Raid, Helmand Province, 2011). The Supplier (narco house, then the trafficking ring) is listed in the chapter menu but not built yet.
 
 ## Controls
 
@@ -16,13 +16,15 @@ On a laptop, Settings has a 30 fps mode, a lower resolution, and toggle aim for 
 
 | File | What it holds |
 | --- | --- |
-| `js/mission-open-line.js` | The house, people, evidence, briefing and story choices |
+| `js/mission-*.js` | One file per mission: map, people, voices, evidence, briefing and story choices |
+| `js/chapters.js` | The chapter list |
 | `js/data-gear.js` | Weapons, attachments, armor and tools |
 | `js/sim.js` | Rules and AI. No drawing, so it can be tested without a browser |
 | `js/world.js` | Grid, line of sight, bullets, pathfinding |
 | `js/bake.js`, `js/sprites.js`, `js/render.js` | Everything you see in a mission |
 | `js/weaponart.js` | Armory weapon profiles |
-| `js/ui.js`, `js/main.js`, `js/audio.js` | Menus and HUD, input and frame loop, sound |
+| `js/audio.js`, `js/music.js` | Sound effects and voices, and the score. All synthesised, no audio files |
+| `js/ui.js`, `js/main.js` | Menus and HUD, input and frame loop |
 
 `npm test` checks the level and the AI. `npm run bundle` packs the game into one HTML file in `dist/`.
 

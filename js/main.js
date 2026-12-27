@@ -16,7 +16,7 @@
   };
   G.toMenu = (then) => {
     G.mode = 'menu'; G.sim = G.demoSim; $('#hud').hidden = $('#cross').hidden = true; document.body.classList.remove('playing');
-    G.rend = G.demo; G.rend.resize(); SW.audio.resume(); SW.audio.ambience('menu'); SW.audio.ear = null; (then || UI.menu)();
+    G.rend = G.demo; G.rend.resize(); SW.audio.resume(); SW.music.play('city', true); SW.audio.ear = null; (then || UI.menu)();
   };
 
   /* ---------- mission ---------- */
@@ -29,7 +29,7 @@
     ], () => {
       G.sim = sim; G.rend = rend; G.mode = 'play'; UI.clear(); UI.hud(); $('#cross').hidden = false; document.body.classList.add('playing');
       for (const k in keys) keys[k] = false; for (const k in press) delete press[k]; mouse.l = mouse.r = mouse.ads = false; orders = null; slow = 1; acc = 0; seenTips = {};
-      SW.audio.start(); SW.audio.ambience(m.ambience || 'house'); SW.audio.world = sim.world; SW.audio.ear = sim.player;
+      SW.audio.start(); SW.music.play(m.music || 'city'); SW.audio.sim = sim; SW.audio.world = sim.world; SW.audio.ear = sim.player;
       sim.say(m.voice.radio, m.voice.open, 'radio');
       UI.hint('F uses doors and objects. V shouts. Space gives orders. Esc shows every control.', 7000);
     });
@@ -37,7 +37,7 @@
   G.pause = () => { if (G.mode !== 'play') return; closeOrders(); G.mode = 'pause'; document.body.classList.remove('playing'); $('#cross').hidden = $('#hud').hidden = true; SW.audio.suspend(); UI.pause(G.sim); };
   G.resume = () => { G.mode = 'play'; UI.clear(); document.body.classList.add('playing'); $('#cross').hidden = $('#hud').hidden = false; for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; SW.audio.resume(); };
   const finish = () => {
-    const r = G.sim.result(), m = G.sim.m; G.mode = 'report'; document.body.classList.remove('playing'); $('#hud').hidden = $('#cross').hidden = true; closeOrders(); SW.audio.ambience('menu');
+    const r = G.sim.result(), m = G.sim.m; G.mode = 'report'; document.body.classList.remove('playing'); $('#hud').hidden = $('#cross').hidden = true; closeOrders(); SW.music.play(m.music || 'city', true);
     if (r.how === 'done') { const old = SW.save.record[m.id]; if (!old || r.score > old.score) SW.save.record[m.id] = { grade: r.grade, score: r.score }; SW.store(); }
     UI.debrief(m, r);
   };
@@ -106,7 +106,7 @@
   };
 
   /* ---------- loop ---------- */
-  G.frames = 0; let thump = 0;
+  G.frames = 0; let thump = 0, calls = 5;
   const frame = (now) => {
     requestAnimationFrame(frame);
     const cap = G.mode === 'play' ? SW.save.settings.fps : G.mode === 'menu' ? 24 : 0;
@@ -119,6 +119,7 @@
     if (steps >= 6) acc = 0;
     G.rend.aim = G.rend.toWorld(mouse.x, mouse.y); events();
     thump -= dt * slow; if (thump <= 0) { const h = s.m.thump; thump = h.every; if (s.power) SW.audio.play(h.sound, h); } // a machine somewhere in the building
+    calls -= dt * slow; if (calls <= 0 && s.m.calls) { calls = 6 + Math.random() * 9; SW.audio.play(s.m.calls.sound, s.m.calls); } // and the animals
     G.rend.draw(dt * slow);
     const c = $('#cross'), w = s.weapon(), p = s.player; c.style.transform = `translate(${mouse.x}px,${mouse.y}px)`;
     if (now - hudT > 90) { hudT = now; UI.update(s); const a = G.rend.aim, d = Math.hypot(a.x - p.x, a.y - p.y), r = Math.max(8, Math.tan((p.ads ? w.ads : w.hip) * (1 + p.speed * 0.32 + p.bloom * 1.5)) * d * G.rend.z / G.rend.k * 2); c.lastChild.style.width = c.lastChild.style.height = Math.min(150, r) + 'px'; c.className = (p.low ? 'no ' : '') + (p.ads && r < 14 ? 'ads' : ''); }
@@ -128,5 +129,5 @@
   /* ---------- boot ---------- */
   SW.loadSave(); UI.loadout();
   const fonts = () => { if (document.fonts) for (const f of ['600 20px "Saira Extra Condensed"', '400 14px Saira', '600 14px Saira', '12px "B612 Mono"']) document.fonts.load(f).catch(() => {}); };
-  UI.loading('SWATMAN', 'Port Harlan Metro SWAT', [['Checking plates and batteries.', fonts, 250], ['Reading the floor plan.', () => { G.demoSim = demo(); G.demo = new SW.Renderer(cv, G.demoSim, { bare: true, zoom: 1.15, fixedCam: { x: 6.9, y: 13.4 } }); }, 250], ['Radio check.', () => { G.demoSim.scene(0); G.demo.draw(0); }, 350]], () => { G.toMenu(); requestAnimationFrame(frame); });
+  UI.loading('SWATMAN', 'Port Harlan Metro SWAT', [['Checking plates and batteries.', fonts, 250], ['Reading the floor plan.', () => { G.demoSim = demo(); G.demo = new SW.Renderer(cv, G.demoSim, { bare: true, front: true, zoom: 1.15, fixedCam: { x: 6.9, y: 13.4 } }); }, 250], ['Radio check.', () => { G.demoSim.scene(0); G.demo.draw(0); }, 350]], () => { G.toMenu(); requestAnimationFrame(frame); });
 })(window);

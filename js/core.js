@@ -32,7 +32,7 @@
 
   const KEY = 'swatman.v1';
   const fresh = () => ({
-    settings: { fps: 60, scale: 1, volume: 0.7, shake: 1, overlay: true, blood: true, ripples: true },
+    settings: { fps: 60, scale: 1, volume: 0.8, music: 0.5, aimToggle: false, shake: 1, overlay: true, blood: true, ripples: true },
     loadout: null,
     team: 3,
     difficulty: 'standard',
