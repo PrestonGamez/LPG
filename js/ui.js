@@ -8,12 +8,13 @@
     u.onclick = (e) => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; SW.audio.start(); SW.audio.play('ui'); const f = acts[b.dataset.a]; if (f) f(b.dataset.v, b); };
     u.onchange = (e) => { const f = acts['change:' + e.target.name]; if (f) f(e.target.value, e.target); };
   };
+  Object.assign(UI, { show, esc });
   UI.clear = () => { $('#ui').innerHTML = ''; };
   // Each chapter keeps its own loadout.
-  const loadout = (m) => (m && m.chapter === 'afghan' ? SW.save.field || (SW.save.field = SW.fieldLoadout()) : SW.save.loadout || (SW.save.loadout = SW.defaultLoadout()));
+  const loadout = (m) => { const M = m || SW.MISSIONS['open-line'], k = M.chapter === 'afghan' ? 'field' : 'loadout'; return SW.fixLoadout(SW.save[k] || (SW.save[k] = k === 'field' ? SW.fieldLoadout() : SW.defaultLoadout()), M); };
   UI.loadout = loadout;
 
-  UI.keys = [['W A S D', 'Move'], ['Shift', 'Move fast (loud)'], ['C', 'Hold to move quietly'], ['Mouse', 'Look. You only see where your gun points'], ['Left click', 'Fire'], ['Right click', 'Aim: narrower view, longer reach'], ['F', 'Use: doors, restrain, evidence, lights, breaker'], ['Wheel or , .', 'Crack a door open or shut'], ['X', 'Kick a door'], ['V', 'Shout for surrender'], ['G', 'Throw grenade at the cursor'], ['Q', 'Entry tool'], ['Space', 'Order your team (time slows)'], ['R', 'Reload'], ['1 2', 'Primary, sidearm'], ['T', 'Fire mode'], ['L', 'Weapon light'], ['N', 'Night vision'], ['H', 'Hold to stop bleeding'], ['Enter', 'Hold to end a secured scene'], ['Esc or P', 'Pause']];
+  UI.keys = [['W A S D', 'Move'], ['Shift', 'Move fast (loud)'], ['C', 'Hold to move quietly'], ['Mouse', 'Look and aim'], ['Left click', 'Fire'], ['Right click', 'Aim: narrower view, longer reach'], ['F', 'Use: doors, restrain, evidence, lights, breaker'], ['Wheel or , .', 'Crack a door open or shut'], ['X', 'Kick a door'], ['V', 'Shout for surrender'], ['G', 'Throw grenade at the cursor'], ['Q', 'Entry tool'], ['B', 'Fly the drone. B again to come back to yourself'], ['Space', 'Order your team (time slows)'], ['R', 'Reload'], ['1 2', 'Primary, sidearm'], ['T', 'Fire mode'], ['L', 'Weapon light'], ['N', 'Night vision'], ['H', 'Hold to stop bleeding'], ['Enter', 'Hold to end a secured scene'], ['Esc or P', 'Pause']];
   const keyList = () => `<div class="keys">${UI.keys.map(([k, t]) => `<kbd>${k}</kbd><span>${t}</span>`).join('')}</div>`;
 
   /* ---------- loading ---------- */
@@ -29,12 +30,12 @@
     const rec = SW.save.record['open-line'];
     show(`<section class="menu"><div class="stamp mono"><span class="rec">Unit 1-1, Marrow</span><span>14 NOV 02:47</span></div>
       <div class="mid"><h1>SWATMAN</h1><p class="tag">Somewhere in this house, the line is still open.</p>
-      <nav><button class="on" data-a="play">${rec ? 'Choose a chapter' : 'Begin'}</button><button data-a="arm">Armory</button><button data-a="set">Settings</button><button data-a="man">Field manual</button></nav></div>
+      <nav><button class="on" data-a="play">${rec ? 'Choose a chapter' : 'Begin'}</button><button data-a="arm">Loadout</button><button data-a="set">Settings</button><button data-a="man">Field manual</button></nav></div>
       <div class="stamp mono"><span>Contains war, violence, blood and human trafficking. Headphones help.</span></div></section>`,
     { play: UI.chapters, arm: () => UI.armory(UI.menu), set: () => UI.settings(UI.menu), man: () => UI.manual(UI.menu) });
   };
   UI.manual = (back) => show(`<section class="page"><header><h1>Field manual</h1></header><div class="set"><div><h3>Controls</h3>${keyList()}</div>
-    <div><h3>How to stay alive</h3><div class="brief" style="display:block"><ul><li>You can see all the way around yourself. Walls and closed doors hide the rest, and that shows as static. A ripple in it means you heard something there.</li><li>Listen before you open a door. Talking, coughing, crying, footsteps on tile or wood, a rifle bolt or a pump shotgun all come from where the person is, left or right, near or far. A wall makes them sound dull.</li><li>Crack doors before you commit. Every wedge of a room you see from outside is one you do not have to fight for inside.</li><li>Shout first when you have the drop on someone. Flashbangs, numbers and a gun pointed at them all make surrender more likely.</li><li>Some people who give up are waiting for you to look away. Keep a gun on them until they are restrained.</li><li>Rifle rounds go through interior walls, yours and theirs. Brick stops them.</li><li>Your light helps you see and helps them see you. Dark rooms hide you if it is off.</li><li>A man in a vest runs at you. Drop him early, and if you hit him anywhere but the head, get back.</li><li>Shooting anyone who is not a threat goes in the report, and the story remembers it.</li></ul></div></div></div>
+    <div><h3>How to stay alive</h3><div class="brief" style="display:block"><ul><li>You can see all the way around yourself. Walls and closed doors hide the rest, and that shows as static. A ripple in it means you heard something there.</li><li>Listen before you open a door. Talking, coughing, crying, footsteps on tile or wood, a rifle bolt or a pump shotgun all come from where the person is, left or right, near or far. A wall makes them sound dull.</li><li>Nobody can hurt you from off the screen or from a place you cannot see. If you are being shot at, the shooter is in view.</li><li>B sends up the drone. You fly it and see what its camera sees, while your body stands still where you left it. People hear the motors, turn, and shoot. Keep it moving, and anyone it spots stays marked for a few seconds.</li><li>Crack doors before you commit. Every wedge of a room you see from outside is one you do not have to fight for inside.</li><li>Shout first when you have the drop on someone. Flashbangs, numbers and a gun pointed at them all make surrender more likely.</li><li>Some people who give up are waiting for you to look away. Keep a gun on them until they are restrained.</li><li>Rifle rounds go through interior walls, yours and theirs. Brick stops them.</li><li>Your light helps you see and helps them see you. Dark rooms hide you if it is off.</li><li>A man in a vest runs at you. Drop him early, and if you hit him anywhere but the head, get back.</li><li>Shooting anyone who is not a threat goes in the report, and the story remembers it.</li></ul></div></div></div>
     <footer><button class="btn ghost" data-a="back">Back</button></footer></section>`, { back });
 
   /* ---------- settings ---------- */
@@ -75,40 +76,10 @@
       <div><h3>Difficulty</h3><div class="opts">${Object.entries(SW.DIFFICULTY).map(([k, d]) => `<button class="opt" data-a="diff" data-v="${k}" aria-pressed="${S.difficulty === k}">${d.name}</button>`).join('')}</div></div></div>
       <div class="col"><p>${b.summary}</p><ul>${b.intel.map((x) => `<li>${x}</li>`).join('')}</ul>
       <div><h3>Entry</h3><div class="opts">${Object.entries(m.spawns).map(([k, s]) => `<button class="opt" data-a="entry" data-v="${k}" aria-pressed="${S.entry === k}">${s.name}<small>${s.note}</small></button>`).join('')}</div></div></div></div>
-      <footer><button class="btn ghost" data-a="back">Back</button><button class="btn" data-a="next">Go to the armory</button></footer></section>`, {
+      <footer><button class="btn ghost" data-a="back">Back</button><button class="btn" data-a="next">Choose loadout</button></footer></section>`, {
       back: UI.chapters, next: () => UI.armory(() => UI.brief(id), id),
       entry: (v) => { S.entry = v; SW.store(); UI.brief(id); }, team: (v) => { S.team = +v; SW.store(); UI.brief(id); }, diff: (v) => { S.difficulty = v; SW.store(); UI.brief(id); },
     });
-  };
-
-  /* ---------- armory ---------- */
-  let tab = 'primary';
-  UI.armory = (back, mission) => {
-    const M = SW.MISSIONS[mission || 'open-line'], lo = loadout(M), isGun = tab === 'primary' || tab === 'secondary', id = isGun ? lo[tab] : null, mods = isGun ? SW.modsFor(lo, id, M) : null, W = isGun ? SW.WEAPONS[id] : null, G = SW.GEAR;
-    const slots = [['primary', 'Primary', SW.WEAPONS[lo.primary].name], ['secondary', 'Sidearm', SW.WEAPONS[lo.secondary].name], ...Object.keys(G).map((k) => [k, G[k].label, G[k].options[lo[k]].name])];
-    const stat = (n, v, max, t) => `<div class="stat"><div><span>${n}</span><span>${t}</span></div><i><u style="width:${SW.clamp((v / max) * 100, 3, 100)}%"></u></i></div>`;
-    let mid, right;
-    if (isGun) {
-      const b = SW.buildWeapon(id, mods), fin = SW.ATTACH.finish.options;
-      mid = `<div class="stage"><canvas id="gun"></canvas><div class="nm"><h2>${W.name}</h2><span>${W.cal}, ${W.barrel}″ barrel, ${W.mag} rounds</span></div></div>
-        <div class="pick">${Object.entries(SW.WEAPONS).filter(([, w]) => w.slot === tab && SW.issued(w, M)).map(([k, w]) => `<button class="opt" data-a="gun" data-v="${k}" aria-pressed="${k === id}">${w.name}</button>`).join('')}</div>
-        <div class="mods">${Object.keys(mods).filter((s) => s !== 'finish').map((s) => `<label>${SW.ATTACH[s].label}<select name="${s}">${SW.optionsFor(s, W.family, M).map((o) => `<option value="${o}" ${mods[s] === o ? 'selected' : ''}>${SW.ATTACH[s].options[o].name}</option>`).join('')}</select></label>`).join('')}
-        <label>Finish<span class="sw">${Object.keys(fin).map((k) => `<button data-a="fin" data-v="${k}" title="${fin[k].name}" aria-label="${fin[k].name}" aria-pressed="${mods.finish === k}" style="background:${fin[k].c[0]}"></button>`).join('')}</span></label></div>`;
-      right = stat('Stopping power', b.dmg * (b.pellets || 1), 140, b.pellets ? `${b.pellets} × ${Math.round(b.dmg)}` : Math.round(b.dmg)) + stat('Aimed accuracy', 0.03 - b.ads, 0.03, `${(b.ads * 57.3).toFixed(1)}° spread`) + stat('Recoil control', 3 - b.recoil, 3, b.recoil < 0.8 ? 'Flat' : b.recoil < 1.2 ? 'Firm' : 'Heavy') + stat('Handling', b.ergo, 100, Math.round(b.ergo)) + stat('Quiet', 48 - b.loud, 48, `heard at ${Math.round(b.loud)} m`) + stat('Goes through walls', b.pen, 0.85, b.pen > 0.5 ? 'Often' : b.pen > 0.28 ? 'Sometimes' : 'Rarely') + `<p class="note">${W.note}</p>`;
-    } else {
-      mid = `<div class="stage"><canvas id="op"></canvas><div class="nm"><h2>${G[tab].label}</h2></div></div><div class="opts">${Object.entries(G[tab].options).filter(([, o]) => SW.issued(o, M)).map(([k, o]) => `<button class="opt" data-a="gear" data-v="${k}" aria-pressed="${lo[tab] === k}">${o.name}${o.note ? `<small>${o.note}</small>` : ''}</button>`).join('')}</div>`;
-      right = '';
-    }
-    show(`<section class="page"><header><h1>Armory</h1></header><div class="arm ${isGun ? '' : 'gear'}"><div class="slots">${slots.map(([k, l, n]) => `<button data-a="tab" data-v="${k}" aria-pressed="${tab === k}"><b>${l}</b><small>${n}</small></button>`).join('')}</div><div class="bench">${mid}</div>${isGun ? `<div class="stats">${right}</div>` : ''}</div>
-      <footer><button class="btn ghost" data-a="back">Back</button>${mission ? '<button class="btn" data-a="go">Deploy</button>' : ''}</footer></section>`, Object.assign({
-      back, tab: (v) => { tab = v; UI.armory(back, mission); }, gun: (v) => { lo[tab] = v; SW.store(); UI.armory(back, mission); }, fin: (v) => { mods.finish = v; SW.store(); UI.armory(back, mission); }, gear: (v) => { lo[tab] = v; SW.store(); UI.armory(back, mission); }, go: () => SW.game.deploy(mission),
-    }, isGun ? Object.fromEntries(Object.keys(mods).map((s) => ['change:' + s, (v) => { mods[s] = v; SW.store(); UI.armory(back, mission); const q = $(`select[name=${s}]`); if (q) q.focus(); }])) : {}));
-    const gc = $('#gun'); if (gc) SW.drawWeapon(gc, id, mods);
-    const oc = $('#op'); if (oc) {
-      const r = oc.getBoundingClientRect(); oc.width = r.width * 1.5; oc.height = r.height * 1.5; const g = oc.getContext('2d'), w = SW.WEAPONS[lo.primary], pm = SW.modsFor(lo, lo.primary, M), h = lo.helmet === 'fast';
-      const s = SW.person(SW.opLook(lo.uniform, h, false, '', M.chapter === 'afghan'), 'aim', w.family, { len: w.barrel > 12 ? 0.6 : 0.5, optic: pm.optic, supp: SW.buildWeapon(lo.primary, pm).suppressed, light: pm.light !== 'none', c: SW.ATTACH.finish.options[pm.finish].c[0] }), z = oc.height * 1.05;
-      g.imageSmoothingQuality = 'high'; g.translate(oc.width * 0.47, oc.height * 0.52); g.rotate(-0.18); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 34; g.shadowOffsetY = 18; g.drawImage(s, (-s.mw / 2) * z, (-s.mh / 2) * z, s.mw * z, s.mh * z);
-    }
   };
 
   /* ---------- pause and reports ---------- */
@@ -135,7 +106,8 @@
   };
 
   /* ---------- HUD ---------- */
-  UI.hud = () => { const h = $('#hud'); h.innerHTML = '<div class="h-cam mono"></div><div class="h-goal"></div><div class="h-gun"></div><div class="h-body"></div><div class="h-say"></div><div class="h-use" hidden></div><div class="h-hint" style="opacity:0"></div><div class="h-ev" style="opacity:0"></div>'; h.hidden = false; UI.h = {}; for (const k of ['cam', 'goal', 'gun', 'body', 'say', 'use', 'hint', 'ev']) UI.h[k] = $('.h-' + k, h); UI.last = {}; clearTimeout(UI.hintT); };
+  UI.hud = () => { const h = $('#hud'); h.innerHTML = '<div class="h-cam mono"></div><div class="h-goal"></div><div class="h-gun"></div><div class="h-body"></div><div class="h-say"></div><div class="h-use" hidden></div><div class="h-hint" style="opacity:0"></div><div class="h-ev" style="opacity:0"></div><div class="h-feed mono"><i></i><i></i><i></i><i></i><u></u><p></p><p></p><p></p></div>'; h.hidden = false; UI.h = {}; for (const k of ['cam', 'goal', 'gun', 'body', 'say', 'use', 'hint', 'ev', 'feed']) UI.h[k] = $('.h-' + k, h); UI.last = {}; clearTimeout(UI.hintT); };
+  const fly0 = (sim) => !!sim.flying;
   const put = (k, html) => { if (UI.last[k] !== html) { UI.last[k] = html; UI.h[k].innerHTML = html; } };
   const count = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   UI.update = (sim) => {
@@ -143,10 +115,12 @@
     put('cam', S.overlay ? `<span class="rec">${sim.voice.unit}, ${p.name}</span><br>${sim.m.date} ${sim.clock()}<br>${esc((sim.world.roomAt(p.x, p.y) || { name: 'Outside' }).name)}` : '');
     const n = (t, f) => sim.ents.filter((e) => e.type === t && f(e)).length, done = (e) => sim.controlled(e), nade = SW.GEAR.grenade.options[sim.o.loadout.grenade];
     put('goal', sim.secure ? 'Scene secure<br><b>Hold Enter to hand over</b>' : `${count(n('suspect', done), sim.voice.foe)} controlled<br>${count(n('civ', done), 'civilian')} safe<br>${sim.evidence.filter((v) => v.got).length} of ${sim.evidence.length} evidence`);
-    put('gun', `<span>${w.name}${w.modes.length > 1 ? ', ' + w.modes[w.modeI].toLowerCase() : ''}</span><br><b>${p.reloadT > 0 && !w.shell ? '··' : w.ammoIn} <small>${w.shell ? w.shells + ' shells' : w.res.length + (w.res.length === 1 ? ' mag' : ' mags')}</small></b><br><span class="dim">${p.nades} ${nade.sting ? 'stinger' : 'flashbang'}${p.nades === 1 ? '' : 's'}</span>`);
+    put('gun', `<span>${w.name}${w.modes.length > 1 ? ', ' + w.modes[w.modeI].toLowerCase() : ''}</span><br><b>${p.reloadT > 0 && !w.shell ? '··' : w.ammoIn} <small>${w.shell ? w.shells + ' shells' : w.res.length + (w.res.length === 1 ? ' mag' : ' mags')}</small></b><br><span class="dim">${p.nades} ${nade.sting ? 'stinger' : 'flashbang'}${p.nades === 1 ? '' : 's'}${sim.drone && !fly0(sim) ? (sim.drone.up ? '<br>Drone hovering, B to fly it' : '<br>Drone lost') : p.droneT && !sim.drone ? '<br>Drone ready, B' : ''}</span>`);
     const st = p.hp <= 0 ? 'Down' : p.hp > 85 ? 'Unhurt' : p.hp > 55 ? 'Wounded' : p.hp > 25 ? 'Badly wounded' : 'Critical';
     put('body', `<span class="${p.hp < 85 ? 'hurt' : ''}">${st}</span>${p.bleed > 0 ? `<br><b class="hurt">Bleeding. ${p.bandT > 0 ? 'Applying pressure…' : p.bandages ? 'Hold H' : 'No bandages left'}</b>` : ''}<br><span class="dim">Armor ${p.armor.hp > 0 ? Math.round((p.armor.hp / SW.GEAR.armor.options[sim.o.loadout.armor].plates) * 100) + '%' : 'broken'}, ${p.bandages} bandages</span>`);
-    const tg = sim.tg; UI.h.use.hidden = !tg; if (tg) put('use', `<kbd>F</kbd> ${esc(tg.label)}${tg.time ? `<i><u style="width:${p.useT > 0 ? Math.round((p.useT / tg.time) * 100) : 0}%"></u></i>` : ''}`);
+    const d = sim.drone, fly = sim.flying && d;
+    if (fly) { const q = UI.h.feed.querySelectorAll('p'), far = Math.hypot(d.x - p.x, d.y - p.y); q[0].textContent = `${d.t.name}  LINK ${d.up ? Math.max(1, 5 - Math.floor(far / 5)) : 0}/5`; q[1].textContent = `BATT ${Math.round(d.bat * 100)}%  ${d.speed.toFixed(1)} M/S  HDG ${String(Math.round(((d.a * 57.2958 + 450) % 360))).padStart(3, '0')}`; q[2].textContent = d.up ? `${far.toFixed(0)} M FROM YOU  B RETURNS${d.t.lamp ? '  L LIGHT' : ''}${d.t.speaker ? '  V SPEAKER' : ''}` : 'SIGNAL LOST'; }
+    const tg = fly ? null : sim.tg; UI.h.use.hidden = !tg; if (tg) put('use', `<kbd>F</kbd> ${esc(tg.label)}${tg.time ? `<i><u style="width:${p.useT > 0 ? Math.round((p.useT / tg.time) * 100) : 0}%"></u></i>` : ''}`);
   };
   UI.say = (e) => { const q = document.createElement('p'); q.className = e.kind; q.textContent = (e.who ? e.who + ': ' : '') + e.text; UI.h.say.append(q); while (UI.h.say.children.length > 3) UI.h.say.firstChild.remove(); setTimeout(() => (q.style.opacity = 0), 3600); setTimeout(() => q.remove(), 4200); };
   UI.hint = (t, ms) => { UI.h.hint.textContent = t; UI.h.hint.style.opacity = 1; clearTimeout(UI.hintT); UI.hintT = setTimeout(() => (UI.h.hint.style.opacity = 0), ms || 2200); };

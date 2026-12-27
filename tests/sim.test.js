@@ -1,7 +1,7 @@
 /* Headless checks on the levels and the rules: node --test tests/*.test.js */
 const test = require('node:test');
 const assert = require('node:assert');
-for (const f of ['core', 'world', 'data-gear', 'mission-open-line', 'mission-guest-house', 'chapters', 'sim']) require('../js/' + f + '.js');
+for (const f of ['core', 'world', 'data-gear', 'mission-open-line', 'mission-guest-house', 'chapters', 'lines', 'sim', 'drone']) require('../js/' + f + '.js');
 const SW = globalThis.SW;
 const line = SW.MISSIONS['open-line'], house = SW.MISSIONS['guest-house'];
 const make = (m, o) => new SW.Sim(m, Object.assign({ loadout: m === house ? SW.fieldLoadout() : SW.defaultLoadout(), team: 3, seed: 7, difficulty: 'standard' }, o));
@@ -56,7 +56,7 @@ test('closed doors block sight and cracking one opens it gradually', () => {
   assert.equal(seen(), 0); d.open = 0.5; const half = seen(); d.open = 1; assert.ok(half > 0 && half < seen());
 });
 test('every weapon and attachment combination produces sane numbers', () => {
-  for (const id in SW.WEAPONS) for (const slot in SW.ATTACH) for (const k of SW.optionsFor(slot, SW.WEAPONS[id].family)) {
+  for (const id in SW.WEAPONS) for (const slot in SW.ATTACH) for (const k of SW.optionsFor(slot, id)) {
     const lo = SW.defaultLoadout(); SW.modsFor(lo, id)[slot] = k; const w = SW.buildWeapon(id, lo.mods[id]);
     for (const f of ['dmg', 'hip', 'ads', 'recoil', 'ergo', 'loud', 'pen', 'len', 'range']) assert.ok(w[f] > 0 && isFinite(w[f]), id + slot + k + f);
   }
@@ -87,4 +87,45 @@ test('people you cannot see keep making sounds you can place', () => {
     for (let i = 0; i < 60 * 40; i++) { s.step(1 / 60, Object.assign(SW.idleInput(), { ax: s.player.x, ay: 0 })); heard.push(...s.events.filter((e) => e.t === 'voice')); s.events.length = 0; }
     assert.ok(heard.length >= 5, String(heard.length)); for (const e of heard) assert.ok(ids.has(e.src) && isFinite(e.x) && isFinite(e.y));
   }
+});
+
+/* ---------- fair fights ---------- */
+const range = (gap, view) => { // the player and one gunman in the long hallway, with nothing between them
+  const s = make(line, { team: 0, seed: 3 }), w = s.world; s.chatter = () => {}; let spot = null;
+  for (let y = 4; y < 19 && !spot; y += 0.5) for (let x = 5; x < 26 - gap; x += 0.5) if (w.los(x, y, x + gap, y) && w.nav[w.cell(x, y)] && w.nav[w.cell(x + gap, y)]) { spot = [x, y]; break; }
+  assert.ok(spot, 'a clear lane exists'); s.ents = [s.player]; [s.player.x, s.player.y] = spot; s.player.lightOn = true; s.player.hp = 1e5;
+  const e = s.add('suspect', spot[0] + gap, spot[1], Math.PI, { headMul: 1, moveMul: 1, state: 'combat', react: 0.4, morale: 0.2, aimT: 0, burst: 0, cool: 0, sus: 1, thinkT: 0, armed: true, key: 'ray', gun: 'akm', gunT: SW.THREAT_GUNS.akm, ammo: 30, lastSeen: { x: spot[0], y: spot[1], t: 0 }, name: 'x' }); e.goTo = null; s.goTo = () => false; s.retreat = () => {};
+  run(s, 12, (q) => ({ ax: q.player.x + 5, ay: q.player.y, view: { x0: q.player.x - view, x1: q.player.x + view, y0: q.player.y - 5, y1: q.player.y + 5 } })); return { s, e, hurt: 1e5 - s.player.hp };
+};
+test('someone off the edge of the screen cannot hurt you, and someone on it can', () => { assert.equal(range(7, 6).hurt, 0); assert.ok(range(7, 10).hurt > 0); });
+test('rounds from a gunman you cannot see pass you by, even through drywall', () => {
+  const s = make(line, { team: 0 }); s.ents = [s.player]; [s.player.x, s.player.y] = [14.6, 7.5]; const e = s.add('suspect', 14.6, 9, -Math.PI / 2, { headMul: 1, moveMul: 1, state: 'combat', gunT: SW.THREAT_GUNS.akm, name: 'x' }); s.step(1 / 60, Object.assign(SW.idleInput(), { ax: 14.6, ay: 9 }));
+  for (let i = 0; i < 60; i++) s.bullet(e, e.gunT, -Math.PI / 2, new Set()); assert.equal(s.player.hp, 100);
+});
+
+/* ---------- the drone ---------- */
+test('the drone flies while your body stays put, and walls and shut doors stop it', () => {
+  for (const m of [line, house]) {
+    const s = make(m, { team: 0 }), p = s.player; s.ents = [p]; const x = p.x, y = p.y; s.step(1 / 60, Object.assign(SW.idleInput(), { drone: true })); assert.ok(s.flying && s.drone.up);
+    for (const [mx, my] of [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [-1, 1]]) { run(s, 5, () => ({ mx, my, sprint: true })); const g = s.world.g[s.world.cell(s.drone.x, s.drone.y)]; assert.ok(g === 0 || g === SW.MAT.LOW || g === SW.MAT.DOOR, `${m.id} drone in ${g}`); }
+    assert.ok(Math.hypot(p.x - x, p.y - y) < 0.05); s.step(1 / 60, Object.assign(SW.idleInput(), { drone: true })); assert.ok(!s.flying && s.drone.up); run(s, 1, () => ({ mx: 1 })); assert.ok(Math.hypot(p.x - x, p.y - y) > 0.3);
+  }
+});
+test('an armed man shoots at the drone, it can be brought down, and you get your body back', () => {
+  let rounds = 0, downs = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const { s, e } = range(6, 10); s.rng = SW.rng(seed); s.ents = [s.player, e]; const p = s.player; [e.x, e.y] = [p.x + 6, p.y]; s.step(1 / 60, Object.assign(SW.idleInput(), { drone: true })); s.canSee = ((f) => (a, b, h, r) => b !== p && f.call(s, a, b, h, r))(s.canSee); s.drone.x = p.x + 2.5; e.state = 'alert'; e.sus = 1; e.ammo = 30;
+    for (let i = 0; i < 60 * 40 && s.drone.up; i++) { s.step(1 / 60, SW.idleInput()); rounds += s.events.filter((q) => q.t === 'shot').length; s.events.length = 0; }
+    if (!s.drone.up) { downs++; run(s, 2); assert.ok(!s.flying); }
+  }
+  assert.ok(downs >= 4, `${downs} of 6 brought down`); assert.ok(rounds / downs > 3, `took ${(rounds / downs).toFixed(1)} rounds each`);
+});
+
+/* ---------- voices ---------- */
+test('every line that can be spoken has a recording, and every sound the game asks for exists', () => {
+  global.window = globalThis; require('../js/soundbank.js'); const have = SW.BANK.voices, src = require('fs').readFileSync(__dirname + '/../js/audio.js', 'utf8');
+  for (const id in SW.allLines()) assert.ok(have[id], 'no recording for ' + id);
+  for (const [, k] of src.matchAll(/hit\([^,]+(?:\([^)]*\))?, '([a-z0-9]+)'/g)) assert.ok(SW.BANK.sfx[k], 'no sound ' + k);
+  for (const [, k, n] of src.matchAll(/pick\('([a-z_]+)', (\d)\)/g)) for (let i = 0; i < +n; i++) assert.ok(SW.BANK.sfx[k + i], `no sound ${k}${i}`);
+  for (const k of ['pistol', 'makarov', 'revolver', 'smg', 'ar', 'ak', 'pkm', 'shotgun', 'hushrifle', 'hushpistol']) for (let i = 0; i < 3; i++) assert.ok(SW.BANK.sfx[k + i], k + i);
 });

@@ -29,15 +29,15 @@
     ], () => {
       G.sim = sim; G.rend = rend; G.mode = 'play'; UI.clear(); UI.hud(); $('#cross').hidden = false; document.body.classList.add('playing');
       for (const k in keys) keys[k] = false; for (const k in press) delete press[k]; mouse.l = mouse.r = mouse.ads = false; orders = null; slow = 1; acc = 0; seenTips = {};
-      SW.audio.start(); SW.music.play(m.music || 'city'); SW.audio.sim = sim; SW.audio.world = sim.world; SW.audio.ear = sim.player;
-      sim.say(m.voice.radio, m.voice.open, 'radio');
+      SW.audio.start(); SW.music.play(m.music || 'city'); SW.audio.sim = sim; SW.audio.world = sim.world; SW.audio.ear = sim.player; SW.audio.load(m);
+      sim.line('radio', 'open');
       UI.hint('F uses doors and objects. V shouts. Space gives orders. Esc shows every control.', 7000);
     });
   };
-  G.pause = () => { if (G.mode !== 'play') return; closeOrders(); G.mode = 'pause'; document.body.classList.remove('playing'); $('#cross').hidden = $('#hud').hidden = true; SW.audio.suspend(); UI.pause(G.sim); };
+  G.pause = () => { if (G.mode !== 'play') return; closeOrders(); G.mode = 'pause'; document.body.classList.remove('playing'); $('#cross').hidden = $('#hud').hidden = true; SW.audio.machines({}); SW.audio.suspend(); UI.pause(G.sim); };
   G.resume = () => { G.mode = 'play'; UI.clear(); document.body.classList.add('playing'); $('#cross').hidden = $('#hud').hidden = false; for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; SW.audio.resume(); };
   const finish = () => {
-    const r = G.sim.result(), m = G.sim.m; G.mode = 'report'; document.body.classList.remove('playing'); $('#hud').hidden = $('#cross').hidden = true; closeOrders(); SW.music.play(m.music || 'city', true);
+    const r = G.sim.result(), m = G.sim.m; G.mode = 'report'; document.body.classList.remove('playing'); $('#hud').hidden = $('#cross').hidden = true; closeOrders(); SW.audio.machines({}); SW.music.play(m.music || 'city', true);
     if (r.how === 'done') { const old = SW.save.record[m.id]; if (!old || r.score > old.score) SW.save.record[m.id] = { grade: r.grade, score: r.score }; SW.store(); }
     UI.debrief(m, r);
   };
@@ -83,7 +83,7 @@
   const input = () => {
     const a = G.rend.toWorld(mouse.x, mouse.y), k = (c) => (keys[c] ? 1 : 0), P = press, i = {
       mx: k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft'), my: k('KeyS') + k('ArrowDown') - k('KeyW') - k('ArrowUp'), ax: a.x, ay: a.y, sprint: !!(keys.ShiftLeft || keys.ShiftRight), quiet: !!keys.KeyC, fire: mouse.l && !orders, firePressed: !!P.fire, ads: mouse.r || mouse.ads,
-      reload: !!P.KeyR, use: !!keys.KeyF, usePressed: !!P.KeyF, kick: !!P.KeyX, shout: !!P.KeyV, flash: !!P.KeyG, tool: !!keys.KeyQ, toolPressed: !!P.KeyQ, light: !!P.KeyL, nvg: !!P.KeyN, mode: !!P.KeyT, bandage: !!keys.KeyH, finish: !!keys.Enter, weapon: P.Digit1 ? 0 : P.Digit2 ? 1 : undefined, wheel: P.wheel || (P.Period ? 1 : P.Comma ? -1 : 0), order: P.order,
+      reload: !!P.KeyR, use: !!keys.KeyF, usePressed: !!P.KeyF, kick: !!P.KeyX, shout: !!P.KeyV, flash: !!P.KeyG, drone: !!P.KeyB, view: G.rend.frame(), tool: !!keys.KeyQ, toolPressed: !!P.KeyQ, light: !!P.KeyL, nvg: !!P.KeyN, mode: !!P.KeyT, bandage: !!keys.KeyH, finish: !!keys.Enter, weapon: P.Digit1 ? 0 : P.Digit2 ? 1 : undefined, wheel: P.wheel || (P.Period ? 1 : P.Comma ? -1 : 0), order: P.order,
     };
     G.rend.aim = a; for (const q in P) delete P[q]; return i;
   };
@@ -118,9 +118,13 @@
     while (acc >= 1 / 60 && steps < 6) { s.step(1 / 60, input()); acc -= 1 / 60; steps++; if (s.over) break; }
     if (steps >= 6) acc = 0;
     G.rend.aim = G.rend.toWorld(mouse.x, mouse.y); events();
-    thump -= dt * slow; if (thump <= 0) { const h = s.m.thump; thump = h.every; if (s.power) SW.audio.play(h.sound, h); } // a machine somewhere in the building
+    const h = s.m.thump, D = s.drone && s.drone.up ? s.drone : null, fly = !!s.flying && !!s.drone; // a machine somewhere in the building
+    if (h.sound !== 'gen') { thump -= dt * slow; if (thump <= 0) { thump = h.every; if (s.power) SW.audio.play(h.sound, h); } }
+    SW.audio.ear = fly ? s.drone : s.player; SW.audio.away = fly;
+    SW.audio.machines({ gen: h.sound === 'gen' && s.power ? { x: h.x, y: h.y, v: 0.55 } : null, drone: D ? { x: D.x, y: D.y, v: fly ? 0.1 : D.t.heli ? 0.18 : 0.5, rate: (D.t.heli ? 1.7 : D.t.span < 0.3 ? 1.35 : 1) * (0.94 + D.speed * 0.05) } : null });
     calls -= dt * slow; if (calls <= 0 && s.m.calls) { calls = 6 + Math.random() * 9; SW.audio.play(s.m.calls.sound, s.m.calls); } // and the animals
     G.rend.draw(dt * slow);
+    if (document.body.classList.contains('feed') !== fly) document.body.classList.toggle('feed', fly);
     const c = $('#cross'), w = s.weapon(), p = s.player; c.style.transform = `translate(${mouse.x}px,${mouse.y}px)`;
     if (now - hudT > 90) { hudT = now; UI.update(s); const a = G.rend.aim, d = Math.hypot(a.x - p.x, a.y - p.y), r = Math.max(8, Math.tan((p.ads ? w.ads : w.hip) * (1 + p.speed * 0.32 + p.bloom * 1.5)) * d * G.rend.z / G.rend.k * 2); c.lastChild.style.width = c.lastChild.style.height = Math.min(150, r) + 'px'; c.className = (p.low ? 'no ' : '') + (p.ads && r < 14 ? 'ads' : ''); }
     if (s.over) finish();

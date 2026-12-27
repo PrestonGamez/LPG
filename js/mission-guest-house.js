@@ -3,23 +3,16 @@
   const SW = root.SW, PI = Math.PI;
   SW.MISSIONS['guest-house'] = {
     id: 'guest-house', chapter: 'afghan', title: 'The Guest House',
-    place: 'Kala Shin, Helmand Province', time: '01:32', date: '19 AUG 2011',
-    w: 31, h: 24, year: 2011, ground: 'desert', wall: 'mud', sky: [50, 56, 72], music: 'desert',
+    place: 'Kala Shin, Helmand Province', time: '01:32', date: '19 FEB 2013',
+    w: 31, h: 24, year: 2013, ground: 'desert', wall: 'mud', sky: [50, 56, 72], music: 'desert',
     area: [[3, 3, 24, 17], [9, 20, 21, 3.25], [27, 15.5, 3, 7.75]],
     thump: { x: 9.4, y: 10, every: 0.3, sound: 'gen' }, calls: { x: 23, y: 18, sound: 'goat' },
     rescue: ['farid'],
     load: ['Eleven minutes on foot from the landing zone. No lights.', 'Two dogs barking to the north. Then none.', 'Overwatch counts ten warm bodies. One of them has not moved since sundown.'],
     voice: {
       me: 'Reyes', unit: 'Viper 21', radio: 'Overwatch', foe: 'fighter', own: 'Soldier', team: ['Halvorsen', 'Quill', 'Karimi'], guns: ['mk18', 'm4a1', 'm4a1'], muzzle: 'nt4',
-      open: 'Viper Two-One, you are clear to enter. Ten inside. We cannot tell you which ones.',
-      secure: 'Compound is yours, Two-One. Collect what you can, then hold Enter to call the birds.',
-      warn: 'Two-One, that one did not look armed from up here. Say again your target.',
-      wounded: 'Copy. Medic has him after you clear.', held: 'Detained. He is flex-cuffed.',
-      bomber: '(a young man’s voice, praying, getting closer)', arrestLine: 'Fighters detained',
+      arrestLine: 'Fighters detained',
       failed: 'Reyes went home eleven days early.', status: { wounded: 'Critical, evacuated', secured: 'Detained' },
-      shouts: ['Wadrega! Lasuna porta! (Stop! Hands up!)', 'Lasuna! Lasuna porta! (Hands! Hands up!)', 'Wadrega! (Stop!)', 'US Forces! Wadrega!'],
-      gaveUp: ['(his rifle hits the dirt)', '(in Pashto) “Do not shoot. Do not shoot.”', '(in Pashto) “God is my witness, I will not move.”'],
-      heard: ['(two men, low, in Pashto)', '(a bolt is drawn back, slowly)', '(sandals on packed earth)', '(in Pashto) “Did you hear the dog stop?”'],
     },
     walls: [
       [3, 3, 26.75, 3, 1], [3, 19.75, 26.75, 19.75, 1], [3, 3, 3, 19.75, 1], [26.75, 3, 26.75, 19.75, 1],
@@ -148,7 +141,7 @@
       text: `The helmet camera shows ${r.unlawful === 1 ? r.unlawfulNames[0] + ' was' : r.unlawful + ' people were'} not a threat when you fired. A colonel wants one paragraph before the elders arrive at the gate.`,
       options: [
         { id: 'truth', label: 'Write what happened', result: 'An officer hands the family twenty-five hundred dollars in an envelope and an interpreter says the word sorry. Your promotion is pulled. The elders keep talking to the next unit.' },
-        { id: 'lie', label: 'Write “enemy killed in action”', result: 'The number goes up by one on a slide in Kandahar. Nobody comes to the gate. By October the road to Kala Shin has a new bomb in it every week.' },
+        { id: 'lie', label: 'Write “enemy killed in action”', result: 'The number goes up by one on a slide in Kandahar. Nobody comes to the gate. By June the road to Kala Shin has a new bomb in it every week.' },
       ],
     });
     if (r.status.hamid === 'secured') out.push({
@@ -161,10 +154,10 @@
     });
     if (r.status.zmarai !== 'dead') out.push({
       id: 'zmarai', title: 'The son’s fingerprints',
-      text: 'Zmarai’s prints match the tape on a bomb that killed two Marines in June. He says they put a rifle to his father’s head and told him to hold the roll. His father says the same thing, word for word.',
+      text: 'Zmarai’s prints match the tape on a bomb that killed two Marines in December. He says they put a rifle to his father’s head and told him to hold the roll. His father says the same thing, word for word.',
       options: [
         { id: 'detain', label: 'Detain him', result: 'He is held for three years without a trial. Abdul Wali cannot bring in the harvest alone, and sells the field to a cousin of Haji Nasrullah.' },
-        { id: 'release', label: 'Leave him with his father', result: 'You leave him standing in the courtyard holding a lantern. In November a Marine is killed by a plate wrapped in the same brand of tape. You never find out who wrapped it.' },
+        { id: 'release', label: 'Leave him with his father', result: 'You leave him standing in the courtyard holding a lantern. In May a Marine is killed by a plate wrapped in the same brand of tape. You never find out who wrapped it.' },
       ],
     });
     if (r.saved > 0) out.push({

@@ -9,19 +9,12 @@
     w: 31, h: 24, year: 2026,
     // The house, the front walk and driveway, and the side yard. Everything else is black.
     area: [[4, 3, 23, 14.25], [8.5, 17.25, 21.75, 5], [27, 8, 3.25, 14.25]],
-    thump: { x: 22.7, y: 13.2, every: 1.15, sound: 'thump' }, // the pill press
+    thump: { x: 22.7, y: 13.2, every: 1.15, sound: 'press' }, // the pill press
     rescue: ['ines', 'tomas', 'minh'],
     load: ['En route. Lights off two blocks out.', 'Patrol has the street closed. Neighbors are awake and watching.', 'Dispatch still has the line open. She has not spoken since 02:44.'],
     voice: {
       me: 'Marrow', unit: 'Unit 1-1', radio: 'TOC', foe: 'suspect', own: 'Officer', team: ['Okafor', 'Lindqvist', 'Bautista'], guns: ['mk18', 'mp5', 'mk18'],
-      open: 'Marrow, line is still open. Entry is yours when you are ready.',
-      secure: 'All subjects accounted for. Collect what you can, then hold Enter to hand over the scene.',
-      warn: 'Marrow, I have shots fired and no threat called. Confirm your target.',
-      wounded: 'Copy. EMS is staged and waiting for you to clear.', held: 'Suspect in custody.',
       failed: 'Marrow did not walk out of Alder Court.', status: { wounded: 'Critical, with EMS', secured: 'In custody' },
-      shouts: ['Police! Show me your hands!', 'Metro SWAT! Drop it!', 'Get on the ground! Now!', 'Hands! Let me see your hands!'],
-      gaveUp: ['“Okay! Okay, don’t shoot!”', '“I’m done, I’m done.”', '“Please. I got nothing.”'],
-      heard: ['(a man’s voice) “You hear that?”', '(floorboards, then silence)', '(a man’s voice) “Kill the TV.”', '(something heavy is dragged)'],
     },
     walls: [
       [4, 3, 26.75, 3, brick], [4, 17, 26.75, 17, brick], [4, 3, 4, 17, brick], [26.75, 3, 26.75, 17, brick],

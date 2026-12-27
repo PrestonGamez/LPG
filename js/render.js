@@ -43,10 +43,13 @@
       this.cssW = cw; this.cssH = ch; this.W = Math.round(cw * k); this.H = Math.round(ch * k); this.k = k;
       this.cv.width = this.view.width = this.W; this.cv.height = this.view.height = this.H;
       this.mask.width = this.light.width = Math.ceil(this.W / Q); this.mask.height = this.light.height = Math.ceil(this.H / Q);
-      this.z = Math.max(this.H / 10.5, this.W / 20) * (this.o.zoom || 1); // pixels per metre
+      this.z = Math.max(this.H / 13, this.W / 23) * (this.o.zoom || 1); // pixels per metre
       this.vig = this.g.createRadialGradient(this.W / 2, this.H / 2, this.H * 0.42, this.W / 2, this.H / 2, this.W * 0.66);
       this.vig.addColorStop(0, 'rgba(0,0,0,0)'); this.vig.addColorStop(1, 'rgba(0,0,0,.78)');
     }
+    /* What is on the screen right now, in metres. The sim uses it to keep fights fair. */
+    frame() { const w = this.W / 2 / this.z, h = this.H / 2 / this.z; return { x0: this.cam.x - w, x1: this.cam.x + w, y0: this.cam.y - h, y1: this.cam.y + h }; }
+    get flying() { return !!(this.sim.flying && this.sim.drone); }
     toWorld(sx, sy) { const k = this.k; return { x: this.cam.x + (sx * k - this.W / 2) / this.z, y: this.cam.y + (sy * k - this.H / 2) / this.z }; }
     toScreen(x, y) { return { x: ((x - this.cam.x) * this.z + this.W / 2) / this.k, y: ((y - this.cam.y) * this.z + this.H / 2) / this.k }; }
     outline() {
@@ -69,7 +72,7 @@
 
     /* ---------- things that happen ---------- */
     on(e) {
-      const p = this.sim.player, near = (x, y) => clamp(1 - Math.hypot(x - p.x, y - p.y) / 14, 0, 1), R = (a, b) => a + Math.random() * (b - a);
+      const p = this.flying ? this.sim.drone : this.sim.player, near = (x, y) => clamp(1 - Math.hypot(x - p.x, y - p.y) / 14, 0, 1), R = (a, b) => a + Math.random() * (b - a);
       switch (e.t) {
         case 'shot': {
           const fx = e.x + Math.cos(e.a) * 0.36 - Math.sin(e.a) * 0.09, fy = e.y + Math.sin(e.a) * 0.36 + Math.cos(e.a) * 0.09;
@@ -92,9 +95,13 @@
         case 'stunned': this.white = Math.max(this.white, e.k * 1.2); break;
         case 'glass': { const g = this.mg; for (let i = 0; i < 34; i++) { g.fillStyle = `rgba(205,225,230,${R(0.25, 0.8)})`; const a = R(0, 6), r = R(0, 0.9); g.fillRect((e.x + Math.cos(a) * r) * PX, (e.y + 0.12 + Math.sin(a) * r * 0.6) * PX, R(1, 4), R(1, 4)); } break; }
         case 'lights': this.relight(); break;
+        case 'fly': this.cut = Math.max(this.cut || 0, 0.4); this.jump = true; break;
+        case 'lost': this.cut = 1.35; break;
+        case 'clip': this.cut = Math.max(this.cut || 0, 0.25); this.shake = 1; for (let i = 0; i < 3; i++) this.fx.push({ k: 'spark', x: e.x, y: e.y, nx: R(-1, 1), ny: R(-1, 1), t: 0.08 }); break;
+        case 'crash': { const g = this.mg; for (let i = 0; i < 16; i++) { g.save(); g.translate((e.x + R(-0.35, 0.35)) * PX, (e.y + R(-0.35, 0.35)) * PX); g.rotate(R(0, 6)); g.fillStyle = SW.shade('#2a2d30', R(0.6, 1.6)); g.fillRect(-R(1, 6), -1, R(2, 11), R(1, 3)); g.restore(); } for (let i = 0; i < 5; i++) this.puff(e.x, e.y, R(0.08, 0.2), '90,90,90', 0.4, R(-0.6, 0.6), R(-0.6, 0.6), 1.2); break; }
         case 'voice': this.pings.push({ x: e.x, y: e.y, r: 1.1, t: 1.1, T: 1.1 }); break;
         case 'noise': { // sound you cannot see shows up as a disturbance in the static
-          if (!SW.save.settings.ripples || e.src === p.id) break; const src = this.sim.ents.find((q) => q.id === e.src); if (src && src.type === 'mate') break;
+          if (!SW.save.settings.ripples || e.src === this.sim.player.id || e.kind === 'drone') break; const src = this.sim.ents.find((q) => q.id === e.src); if (src && src.type === 'mate') break;
           const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < e.r * 1.5 && d < 18 && e.kind !== 'shout') this.pings.push({ x: e.x + R(-0.35, 0.35), y: e.y + R(-0.35, 0.35), r: e.kind === 'step' ? 0.75 : e.kind === 'shot' || e.kind === 'bang' ? 2.6 : 1.3, t: e.kind === 'step' ? 0.5 : 0.9, T: e.kind === 'step' ? 0.5 : 0.9 }); break; }
       }
     }
@@ -119,12 +126,12 @@
 
     /* ---------- one frame ---------- */
     draw(dt) {
-      const sim = this.sim, p = sim.player, W = this.W, H = this.H, z = this.z, set = SW.save.settings; this.t += dt;
+      const sim = this.sim, p = sim.player, fly = this.flying ? sim.drone : null, W = this.W, H = this.H, z = this.z, set = SW.save.settings; this.t += dt;
       const aim = this.aim || { x: p.x + Math.cos(p.a), y: p.y + Math.sin(p.a) }, lead = p.ads ? 0.42 : 0.2;
-      const tx = p.x + clamp(aim.x - p.x, -9, 9) * lead, ty = p.y + clamp(aim.y - p.y, -6, 6) * lead, f = 1 - Math.pow(0.002, dt);
+      const me = fly || p, tx = me.x + clamp(aim.x - me.x, -9, 9) * lead, ty = me.y + clamp(aim.y - me.y, -6, 6) * lead, f = this.jump ? 1 : 1 - Math.pow(0.002, dt); this.jump = false;
       if (this.o.fixedCam) Object.assign(this.cam, this.o.fixedCam); else { this.cam.x += (tx - this.cam.x) * f; this.cam.y += (ty - this.cam.y) * f; }
       this.shake *= Math.pow(0.004, dt); this.kick.x *= Math.pow(0.0004, dt); this.kick.y *= Math.pow(0.0004, dt);
-      const sh = this.shake * 0.07 * set.shake, bob = Math.min(1, p.speed / 3) * 0.018 * set.shake;
+      const sh = this.shake * 0.07 * set.shake, bob = fly ? 0 : Math.min(1, p.speed / 3) * 0.018 * set.shake;
       const cx = this.cam.x + this.kick.x * set.shake + (Math.random() - 0.5) * sh + Math.sin(p.walk * 4.4) * bob, cy = this.cam.y + this.kick.y * set.shake + (Math.random() - 0.5) * sh + Math.cos(p.walk * 8.8) * bob;
       const ox = cx - W / 2 / z, oy = cy - H / 2 / z; // world position of the top-left corner
 
@@ -138,10 +145,11 @@
       this.growPools(dt);
       const sx = clamp(ox, 0, this.def.w), sy = clamp(oy, 0, this.def.h), ex = clamp(ox + W / z, 0, this.def.w), ey = clamp(oy + H / z, 0, this.def.h);
       if (ex > sx && ey > sy) g.drawImage(this.map, sx * PX, sy * PX, (ex - sx) * PX, (ey - sy) * PX, sx, sy, ex - sx, ey - sy);
-      this.things(g);
+      this.things(g); this.wreck(g);
       for (const e of sim.ents) if (!sim.alive(e)) this.body(g, e);
       this.doors(g);
       for (const e of sim.ents) if (sim.alive(e)) this.person(g, e, dt);
+      if (sim.drone && sim.drone.up) this.quad(g, sim.drone);
       this.particles(g, dt);
 
       /* light */
@@ -158,15 +166,20 @@
       }
       l.globalAlpha = 1;
       for (const e of sim.ents) if (e.lightOn && sim.alive(e)) this.torch(l, e);
+      if (sim.drone && sim.drone.up && sim.drone.lamp) this.torch(l, sim.drone, sim.drone.t.lamp);
       for (const e of this.fx) if (e.k === 'glow') { const q = l.createRadialGradient(e.x, e.y, 0, e.x, e.y, e.r), a = Math.min(1, e.a * (e.t / e.T)); q.addColorStop(0, `rgba(${e.c},${a})`); q.addColorStop(0.3, `rgba(${e.c},${a * 0.45})`); q.addColorStop(1, `rgba(${e.c},0)`); l.fillStyle = q; l.fillRect(e.x - e.r, e.y - e.r, e.r * 2, e.r * 2); }
       // a little fill on yourself, so you never lose your own silhouette
       { const q = l.createRadialGradient(p.x, p.y, 0, p.x, p.y, 0.9); q.addColorStop(0, 'rgba(120,128,138,.55)'); q.addColorStop(1, 'rgba(120,128,138,0)'); l.fillStyle = q; l.fillRect(p.x - 0.9, p.y - 0.9, 1.8, 1.8); }
-      if (p.nvg) { l.fillStyle = 'rgb(120,130,126)'; l.fillRect(ox, oy, W / z, H / z); }
+      // and enough on anyone in plain view that a dark room never hides a person you are looking straight at
+      const eye = fly || p, fill = (e, r, c) => { const q = l.createRadialGradient(e.x, e.y, 0, e.x, e.y, r); q.addColorStop(0, `rgba(${c})`); q.addColorStop(1, 'rgba(0,0,0,0)'); l.fillStyle = q; l.fillRect(e.x - r, e.y - r, r * 2, r * 2); };
+      for (const e of sim.ents) if (e !== p && sim.world.los(eye.x, eye.y, e.x, e.y)) fill(e, 0.75, fly ? '235,235,235,.95' : sim.alive(e) ? '116,124,134,.5' : '116,124,134,.22');
+      if (fly) { l.fillStyle = 'rgb(70,74,76)'; l.fillRect(ox, oy, W / z, H / z); }
+      if (p.nvg && !fly) { l.fillStyle = 'rgb(120,130,126)'; l.fillRect(ox, oy, W / z, H / z); }
       g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'multiply'; g.drawImage(this.light, 0, 0, W, H);
       g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.1; g.drawImage(this.light, 0, 0, W, H); g.globalAlpha = 1; // haze in the beams
       g.globalCompositeOperation = 'lighter'; g.setTransform(z, 0, 0, z, -ox * z, -oy * z); this.hot(g, dt);
       g.setTransform(1, 0, 0, 1, 0, 0);
-      if (p.nvg) { g.globalCompositeOperation = 'color'; g.fillStyle = '#9fc4b6'; g.fillRect(0, 0, W, H); }
+      if (p.nvg || fly) { g.globalCompositeOperation = 'color'; g.fillStyle = fly ? '#93a0a2' : '#9fc4b6'; g.fillRect(0, 0, W, H); }
 
       /* what you can see */
       const m = this.kg; m.setTransform(1, 0, 0, 1, 0, 0); m.clearRect(0, 0, this.mask.width, this.mask.height); m.setTransform(lz, 0, 0, lz, -ox * lz, -oy * lz);
@@ -185,11 +198,12 @@
       this.pings = this.pings.filter((q) => (q.t -= dt) > 0);
       for (const q of this.pings) { const u = 1 - q.t / q.T, r = q.r * (0.4 + u * 0.9), a = (1 - u) * 0.72, G = o.createRadialGradient(q.x, q.y, r * 0.25, q.x, q.y, r); G.addColorStop(0, `rgba(170,175,170,${a * 0.6})`); G.addColorStop(0.75, `rgba(200,205,200,${a})`); G.addColorStop(1, 'rgba(0,0,0,0)'); o.fillStyle = G; o.fillRect(q.x - r, q.y - r, r * 2, r * 2); }
       o.globalCompositeOperation = 'source-over'; o.setTransform(1, 0, 0, 1, 0, 0); o.drawImage(this.view, 0, 0); o.restore();
-      if (!this.o.bare) this.marks(o, ox, oy);
+      if (!this.o.bare) { this.marks(o, ox, oy); this.spots(o, ox, oy, eye); }
       o.setTransform(1, 0, 0, 1, 0, 0); o.fillStyle = this.vig; o.fillRect(0, 0, W, H);
       this.hurt = Math.max(0, this.hurt - dt * 0.8); const low = p.hp < 100 ? (1 - Math.max(0, p.hp) / 100) * 0.35 : 0, red = this.hurt * 0.5 + low * (0.75 + 0.25 * Math.sin(this.t * 5));
       if (red > 0.01) { const q = o.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, W * 0.62); q.addColorStop(0, 'rgba(90,0,0,0)'); q.addColorStop(1, `rgba(90,4,4,${red})`); o.fillStyle = q; o.fillRect(0, 0, W, H); }
       if (this.white > 0) { this.white -= dt * 0.38; o.fillStyle = `rgba(245,247,244,${clamp(this.white, 0, 1)})`; o.fillRect(0, 0, W, H); }
+      if (this.cut > 0) { this.cut -= dt; o.globalAlpha = clamp(this.cut * 3.4, 0, 1); this.noise(o, gs * 1.4, 0, 0, W, H); o.globalAlpha = 1; } // the feed cutting over
       if (p.hp <= 0) { const a = clamp((sim.failT || 0) / 2.4, 0, 1); o.globalAlpha = a; this.noise(o, gs, 0, 0, W, H); o.globalAlpha = 1; }
     }
     noise(o, gs, x, y, w, h) { o.save(); o.translate(-this.stO[0] * gs, -this.stO[1] * gs); o.scale(gs, gs); o.imageSmoothingEnabled = false; o.fillStyle = o.createPattern(staticTiles()[this.stI], 'repeat'); o.fillRect(this.stO[0] + x / gs, this.stO[1] + y / gs, w / gs, h / gs); o.restore(); }
@@ -198,6 +212,7 @@
       const p = this.sim.player, w = this.sim.world, out = [];
       if (this.o.eye) { const e = this.o.eye; out.push({ x: e.x, y: e.y, r: e.r, soft: 0.6, pts: this.cone(e.x, e.y, e.a, e.half, e.r) }); return out; }
       if (this.o.front) { out.push({ x: p.x, y: p.y, r: 13.5, soft: 0.72, pts: this.cone(p.x, p.y, p.a, 0.91, 13.5) }, { x: p.x, y: p.y, r: 1.25, soft: 0.45, pts: SW.castPoly(w, p.x, p.y, 0, TAU, 1.25, 0.12, 0.16) }); return out; }
+      if (this.flying) { const d = this.sim.drone; out.push({ x: d.x, y: d.y, r: d.t.sees + 1.5, soft: 0.68, pts: SW.castPoly(w, d.x, d.y, 0, TAU, d.t.sees + 1.5, 0.0085, 0.23) }); return out; }
       // You see in every direction. Only walls, closed doors and distance hide things. Aiming through an optic reaches further.
       const wp = this.sim.weapon(), all = 13.5;
       out.push({ x: p.x, y: p.y, r: all, soft: 0.72, pts: SW.castPoly(w, p.x, p.y, 0, TAU, all, 0.0085, 0.23) });
@@ -210,8 +225,8 @@
       const s = this.seen.getContext('2d'); s.fillStyle = '#000'; for (const q of polys) { SW.tracePoly(s, q.pts, LP, 0, 0); s.fill(); }
       const m = this.mem.getContext('2d'); m.globalCompositeOperation = 'source-over'; m.clearRect(0, 0, this.mem.width, this.mem.height); m.drawImage(this.walls, 0, 0); m.globalCompositeOperation = 'destination-in'; m.drawImage(this.seen, 0, 0);
     }
-    torch(l, e) {
-      const r = e.type === 'player' ? this.sim.weapon().light : 10; if (!r) return;
+    torch(l, e, reach) {
+      const r = reach || (e.type === 'player' ? this.sim.weapon().light : 10); if (!r) return;
       const x = e.x + Math.cos(e.a) * 0.3, y = e.y + Math.sin(e.a) * 0.3;
       const pts = SW.castPoly(this.sim.world, x, y, e.a - 0.44, e.a + 0.44, r, 0.014, 0.24);
       l.save(); l.beginPath(); l.moveTo(x, y); for (let i = 0; i < pts.length; i += 2) l.lineTo(pts[i], pts[i + 1]); l.clip(); l.translate(x, y); l.rotate(e.a); l.drawImage(beam(), 0, -r / 2, r, r); l.restore();
@@ -267,7 +282,7 @@
     }
     person(g, e) {
       const k = this.look(e); let pose = 'aim', gun = 'pistol', go = {};
-      if (e.type === 'player') { const w = this.sim.weapon(); gun = w.family; go = { len: w.barrel > 12 ? 0.6 : 0.5, optic: w.mods.optic, supp: w.suppressed, light: !!w.light, c: SW.ATTACH.finish.options[w.mods.finish || 'black'].c[0] }; if (e.low || e.swapT > 0 || e.reloadT > 0 || (e.useT > 0) || e.toolT > 0 || e.bandT > 0) pose = 'low'; }
+      if (e.type === 'player') { const w = this.sim.weapon(); gun = w.family; go = { len: w.barrel > 12 ? 0.6 : 0.5, optic: w.mods.optic, supp: w.suppressed, light: !!w.light, c: SW.ATTACH.finish.options[w.mods.finish || 'black'].c[0] }; if (e.low || e.swapT > 0 || e.reloadT > 0 || (e.useT > 0) || e.toolT > 0 || e.bandT > 0) pose = 'low'; if (this.sim.flying) { pose = 'stand'; gun = 'phone'; } }
       else if (e.type === 'mate') { gun = e.weapon.family; go = { len: 0.5, optic: 't2', light: true, supp: e.weapon.suppressed }; if (e.cuffing || (e.speed > 2.6 && e.react <= 0)) pose = 'low'; }
       else if (e.state === 'surrender' || e.state === 'comply') pose = 'hands';
       else if (e.state === 'cuffed') pose = 'cuffed';
@@ -299,6 +314,29 @@
       }
       this.fx = this.fx.filter((e) => (e.t -= dt) > 0);
       if (w.laser && p.lightOn && !p.low && p.hp > 0) { const x = p.x + Math.cos(p.a) * 0.6 - Math.sin(p.a) * 0.1, y = p.y + Math.sin(p.a) * 0.6 + Math.cos(p.a) * 0.1, d = this.sim.world.cast(x, y, Math.cos(p.a), Math.sin(p.a), 20, 'sight'), X = x + Math.cos(p.a) * d, Y = y + Math.sin(p.a) * d; g.strokeStyle = 'rgba(70,255,110,.2)'; g.lineWidth = 0.014; g.beginPath(); g.moveTo(x, y); g.lineTo(X, Y); g.stroke(); g.fillStyle = 'rgba(120,255,150,.9)'; g.beginPath(); g.arc(X, Y, 0.035, 0, TAU); g.fill(); }
+    }
+    /* The drone from above: body, arms and four blurred rotors, or the Black Hornet's single one. */
+    quad(g, d) {
+      const s = d.t.span / 2, spin = this.t * 47; g.save(); g.translate(d.x + 0.05, d.y + 0.09); g.fillStyle = 'rgba(0,0,0,.34)'; g.beginPath(); g.arc(0, 0, s * 1.15, 0, TAU); g.fill(); g.restore();
+      g.save(); g.translate(d.x, d.y); g.rotate(d.a); const tilt = Math.min(0.12, d.speed * 0.03); g.scale(1.45 - tilt, 1.45); // drawn a little over size so it can be followed
+      const rotor = (x, y, r) => { g.fillStyle = 'rgba(190,200,205,.13)'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.strokeStyle = 'rgba(215,222,226,.34)'; g.lineWidth = r * 0.12; for (let i = 0; i < 2; i++) { const a = spin + x * 9 + i * Math.PI / 2; g.beginPath(); g.moveTo(x - Math.cos(a) * r, y - Math.sin(a) * r); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); g.stroke(); } };
+      if (d.t.heli) { g.fillStyle = '#6c705f'; g.beginPath(); g.ellipse(s * 0.2, 0, s * 0.62, s * 0.2, 0, 0, TAU); g.fill(); g.fillRect(-s * 1.05, -s * 0.045, s * 0.9, s * 0.09); g.fillStyle = '#181a1b'; g.beginPath(); g.arc(s * 0.72, 0, s * 0.13, 0, TAU); g.fill(); rotor(s * 0.1, 0, s * 0.8); rotor(-s * 1.02, 0, s * 0.18); }
+      else {
+        g.strokeStyle = '#3c4145'; g.lineWidth = s * 0.17; for (const [x, y] of [[0.7, 0.66], [0.7, -0.66], [-0.7, 0.66], [-0.7, -0.66]]) { g.beginPath(); g.moveTo(0, 0); g.lineTo(x * s, y * s); g.stroke(); }
+        g.fillStyle = '#53595e'; g.beginPath(); g.roundRect(-s * 0.56, -s * 0.27, s * 1.16, s * 0.54, s * 0.12); g.fill(); g.fillStyle = '#747b80'; g.fillRect(-s * 0.4, -s * 0.15, s * 0.62, s * 0.3); g.fillStyle = d.lamp ? '#f4f8ff' : '#9aa4aa'; g.fillRect(s * 0.54, -s * 0.18, s * 0.09, s * 0.36);
+        for (const [x, y] of [[0.7, 0.66], [0.7, -0.66], [-0.7, 0.66], [-0.7, -0.66]]) { g.strokeStyle = 'rgba(120,128,132,.8)'; g.lineWidth = s * 0.06; g.beginPath(); g.arc(x * s, y * s, s * 0.44, 0, TAU); g.stroke(); rotor(x * s, y * s, s * 0.4); }
+      }
+      g.restore(); if (Math.sin(this.t * 6) > 0.6) { g.fillStyle = 'rgba(230,80,60,.9)'; g.beginPath(); g.arc(d.x - Math.cos(d.a) * s * 0.5, d.y - Math.sin(d.a) * s * 0.5, 0.014, 0, TAU); g.fill(); }
+    }
+    wreck(g) { const d = this.sim.drone; if (!d || d.up) return; g.save(); g.translate(d.x, d.y); g.rotate(d.fallA); g.scale(1, 0.72); const s = d.t.span / 2; g.fillStyle = '#25282b'; g.fillRect(-s * 0.5, -s * 0.24, s, s * 0.48); g.strokeStyle = '#2d3134'; g.lineWidth = s * 0.14; for (const [x, y] of [[0.7, 0.5], [0.62, -0.7], [-0.7, 0.66]]) { g.beginPath(); g.moveTo(0, 0); g.lineTo(x * s, y * s); g.stroke(); g.beginPath(); g.arc(x * s, y * s, s * 0.34, 0.4, 4.6); g.stroke(); } g.restore(); }
+    /* People the drone has seen stay marked for a few seconds after the walls hide them again. */
+    spots(o, ox, oy, eye) {
+      const z = this.z, t = this.sim.t; o.setTransform(1, 0, 0, 1, 0, 0);
+      for (const e of this.sim.ents) {
+        if (!e.spot || t - e.spot.t > 6 || !this.sim.alive(e) || e.state === 'cuffed' || (this.sim.world.los(eye.x, eye.y, e.x, e.y) && SW.dist(eye, e) < 12)) continue;
+        const x = (e.spot.x - ox) * z, y = (e.spot.y - oy) * z, r = 0.26 * z, a = clamp(1.25 - (t - e.spot.t) / 6, 0, 1); o.strokeStyle = e.spot.arm ? `rgba(226,92,70,${a})` : `rgba(217,214,203,${a * 0.8})`; o.lineWidth = 1.7 * this.k;
+        for (let i = 0; i < 4; i++) { o.save(); o.translate(x, y); o.rotate((i * Math.PI) / 2); o.beginPath(); o.moveTo(r, r * 0.45); o.lineTo(r, r); o.lineTo(r * 0.45, r); o.stroke(); o.restore(); }
+      }
     }
     marks(o, ox, oy) { // teammates stay on your headset map even inside the static
       const z = this.z; o.setTransform(1, 0, 0, 1, 0, 0);
